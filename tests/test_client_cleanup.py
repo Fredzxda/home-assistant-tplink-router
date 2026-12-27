@@ -34,7 +34,7 @@ def test_defaults_and_independent_rule2_gate():
         result = age(subject)
         assert result.rule2_status == r2
         assert result.decisions[0].reason == "disabled"
-        assert subject.snapshot() == {"offline_seconds": {}, "suppressed": []}
+        assert subject.snapshot() == {"offline_seconds": {}, "suppressed": [], "cleaned": []}
     result = age(engine(rule2=True))
     assert result.rule2_status == "inventory_unqualified"
     assert result.decisions[0].candidate
@@ -154,7 +154,8 @@ def test_suppression_restart_and_positive_protection():
     assert restored.snapshot()["suppressed"] == []
     for options in (CleanupOptions(), CleanupOptions(rule1=True)):
         disabled = CleanupEngine(options, max_gap_seconds=3600, state=state)
-        assert disabled.snapshot()["suppressed"] == []
+        assert disabled.snapshot()["suppressed"] == [MAC]
+        assert disabled.is_suppressed(MAC)
 
 
 def test_restart_does_not_count_unobserved_time():
@@ -213,7 +214,7 @@ def test_persistence_roundtrip_isolation_and_removal():
         restored.observe(OFFLINE, now=1)
         assert restored.is_suppressed(MAC)
         unrelated = await second.async_load(options, max_gap_seconds=3600)
-        assert unrelated.snapshot() == {"offline_seconds": {}, "suppressed": []}
+        assert unrelated.snapshot() == {"offline_seconds": {}, "suppressed": [], "cleaned": []}
         await first.async_remove()
         assert a.data is None
         assert cleanup_store_key("a") != cleanup_store_key("b")
@@ -238,3 +239,94 @@ def test_storage_failure_is_not_swallowed_or_marked_saved():
         assert storage.saves == 1
 
     asyncio.run(scenario())
+
+
+def test_rediscovery_switch_blocks_only_previously_removed_macs():
+    subject = engine(simulation=False, rediscovery_allowed=False)
+    subject.record_removed(age(subject).decisions[0])
+    online = replace(OFFLINE, known=[], offline=[], online=[MAC, OTHER])
+    subject.observe(online, now=86402)
+    assert subject.is_suppressed(MAC)
+    assert not subject.is_suppressed(OTHER)
+    assert subject.diagnostics.cleaned_clients == 1
+    assert subject.diagnostics.excluded_clients == 1
+    assert subject.diagnostics.excluded_online_clients == 1
+    subject.set_rediscovery_allowed(True)
+    assert subject.is_suppressed(MAC)
+    subject.observe(online, now=86403)
+    assert not subject.is_suppressed(MAC)
+    assert subject.diagnostics.cleaned_clients == 1
+    assert subject.diagnostics.excluded_clients == 0
+    assert subject.diagnostics.excluded_online_clients == 0
+    subject.set_rediscovery_allowed(False)
+    assert not subject.is_suppressed(MAC)
+
+
+def test_switch_on_does_not_restore_offline_or_unobserved_clients():
+    subject = engine(simulation=False, rediscovery_allowed=False)
+    subject.record_removed(age(subject).decisions[0])
+    subject.set_rediscovery_allowed(True)
+    subject.observe(OFFLINE, now=86402)
+    assert subject.is_suppressed(MAC)
+    subject.observe(replace(OFFLINE, offline=[], online=[MAC], reliable=False), now=86403)
+    assert subject.is_suppressed(MAC)
+    assert subject.diagnostics.excluded_online_clients is None
+    subject.observe(replace(OFFLINE, known=[], offline=[]), now=86404)
+    assert subject.is_suppressed(MAC)
+
+
+@pytest.mark.parametrize("options", [
+    CleanupOptions(rediscovery_allowed=False),
+    CleanupOptions(rule1=True, rediscovery_allowed=False),
+    CleanupOptions(rule2=True, rediscovery_allowed=False),
+])
+def test_existing_exclusions_independent_of_rules_and_simulation(options):
+    subject = engine(simulation=False, rediscovery_allowed=False)
+    subject.record_removed(age(subject).decisions[0])
+    restored = CleanupEngine(options, max_gap_seconds=3600, state=subject.snapshot())
+    assert restored.diagnostics.excluded_online_clients is None
+    restored.observe(replace(OFFLINE, known=[], offline=[], online=[MAC]), now=1)
+    assert restored.is_suppressed(MAC)
+    assert restored.diagnostics.excluded_online_clients == 1
+    restored.set_rediscovery_allowed(True)
+    restored.observe(replace(OFFLINE, known=[], offline=[], online=[MAC]), now=2)
+    assert not restored.is_suppressed(MAC)
+
+
+def test_protection_overrides_closed_switch():
+    subject = engine(simulation=False, rediscovery_allowed=False)
+    subject.record_removed(age(subject).decisions[0])
+    subject.observe(replace(OFFLINE, offline=[], online=[MAC], protected=[MAC]), now=86402)
+    assert not subject.is_suppressed(MAC)
+    assert subject.diagnostics.cleaned_clients == 1
+    assert subject.diagnostics.excluded_online_clients == 0
+
+
+def test_history_counts_distinct_macs_across_repeat_removals_and_restart():
+    subject = engine(simulation=False)
+    subject.record_removed(age(subject).decisions[0])
+    subject.observe(replace(OFFLINE, known=[], offline=[], online=[MAC]), now=86402)
+    for now in range(90000, 176401, 3600):
+        subject.observe(OFFLINE, now=now)
+    subject.record_removed(subject.observe(OFFLINE, now=176401).decisions[0])
+    assert subject.diagnostics.cleaned_clients == 1
+    restored = CleanupEngine(subject.options, max_gap_seconds=3600, state=subject.snapshot())
+    assert restored.diagnostics.cleaned_clients == 1
+    assert restored.diagnostics.excluded_clients == 1
+    assert restored.diagnostics.excluded_online_clients is None
+
+
+def test_legacy_state_migration_and_validation():
+    state = {"offline_seconds": {}, "suppressed": [MAC]}
+    subject = CleanupEngine(CleanupOptions(), max_gap_seconds=3600, state=state)
+    assert subject.snapshot()["cleaned"] == [MAC]
+    for cleaned in ([], [MAC, MAC], ["bad"], "bad", [OTHER]):
+        with pytest.raises(ValueError):
+            CleanupEngine(CleanupOptions(), max_gap_seconds=3600, state={**state, "cleaned": cleaned})
+
+
+def test_switch_requires_boolean():
+    subject = engine()
+    with pytest.raises(ValueError):
+        subject.set_rediscovery_allowed("false")
+    assert subject.options.rediscovery_allowed is True
