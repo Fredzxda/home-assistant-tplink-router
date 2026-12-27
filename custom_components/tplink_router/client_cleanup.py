@@ -64,6 +64,8 @@ class Observation:
     offline: Iterable[str] = ()
     protected: Iterable[str] | None = None
     reliable: bool = False
+    protection_complete: bool = True
+    uncertain: Iterable[str] = ()
 
 
 @dataclass(frozen=True)
@@ -180,6 +182,9 @@ class CleanupEngine:
             online = _macs(observation.online)
             offline = _macs(observation.offline)
             protected = None if observation.protected is None else _macs(observation.protected)
+            uncertain = _macs(observation.uncertain)
+            if type(observation.protection_complete) is not bool:
+                raise ValueError("Invalid protection completeness")
             if observation.reliable is not True or online & offline:
                 raise ValueError("Unreliable observation")
         except (TypeError, ValueError, OverflowError):
@@ -212,10 +217,10 @@ class CleanupEngine:
             else:
                 seconds = previous[mac] + delta if mac in previous else 0.0
                 self._elapsed[mac] = seconds
-                if protected is None:
-                    reason = "protection_unknown"
-                elif mac in protected:
+                if protected is not None and mac in protected:
                     reason = "protected"
+                elif protected is None or not observation.protection_complete or mac in uncertain:
+                    reason = "protection_unknown"
                 elif mac in self._suppressed:
                     reason = "already_removed"
                 elif seconds <= self.options.offline_seconds:
@@ -226,9 +231,12 @@ class CleanupEngine:
         self._decisions = tuple(decisions)
         return Evaluation("ok", r2, self._decisions)
 
+    def is_current_live_candidate(self, decision: Decision) -> bool:
+        return decision.live_candidate and any(item is decision for item in self._decisions)
+
     def record_removed(self, decision: Decision) -> None:
         """Record suppression only after the later registry layer confirms removal."""
-        if not decision.live_candidate or not any(item is decision for item in self._decisions):
+        if not self.is_current_live_candidate(decision):
             raise ValueError("Not a current live cleanup candidate")
         self._suppressed.add(decision.mac)
         self._cleaned.add(decision.mac)

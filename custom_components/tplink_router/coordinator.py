@@ -2,6 +2,7 @@ from __future__ import annotations
 import hashlib
 import asyncio
 import logging
+from functools import partial
 from datetime import timedelta, datetime
 from logging import Logger
 from collections.abc import Callable
@@ -37,6 +38,7 @@ from .const import (
     DEFAULT_OFFLINE_TIMEOUT,
 )
 from .utils import safe_call, is_retryable_error
+from .cleanup_observation import PollCapture
 from .wifi_password import (
     WIFI_PASSWORD_POLL_EVERY,
     collect_wifi_passwords,
@@ -66,7 +68,9 @@ def supports_access_control(router: AbstractRouter) -> bool:
     )
 
 
-def collect_mesh_nodes(router: AbstractRouter, logger: Logger) -> list[MeshNode] | None:
+def collect_mesh_nodes(
+    router: AbstractRouter, logger: Logger, cleanup_capture: PollCapture | None = None,
+) -> list[MeshNode] | None:
     """Return the EasyMesh node list, or None when this client can never provide one.
 
     None is the "stop asking" signal, matching how the other optional payloads in
@@ -79,7 +83,7 @@ def collect_mesh_nodes(router: AbstractRouter, logger: Logger) -> list[MeshNode]
     if getter is None:
         return None
     try:
-        return getter()
+        return getter() if cleanup_capture is None else cleanup_capture.read("mesh", getter)
     except NotImplementedError:
         return None
     except Exception:
@@ -159,11 +163,14 @@ def collect_status(
         blocked_devices: list[BlockedDevice] | None = None,
         poll_access_control_status: bool = True,
         repeater_status: RepeaterStatus | None = None,
+        cleanup_capture: PollCapture | None = None,
 ) -> tuple[Status, LTEStatus | None, list[ServingCell] | None, VPNStatus | None,
            VpnClientStatus | None, list[PortStatus | RouterPortStatus] | None, list[SMS] | None,
            list[IPv4Reservation] | None, list[MeshNode] | None, list[MeshApClients] | None, bool | None,
            AccessControlStatus | None, list[BlockedDevice] | None, RepeaterStatus | None]:
     """Gather all status data from the router; a failing SMS fetch must not break the update."""
+    if cleanup_capture is not None:
+        cleanup_capture.reset()
     status = router.get_status()
     sms_list = None
     if lte_status is not None:
@@ -177,7 +184,7 @@ def collect_status(
     if port_status is not None:
         port_status = router.get_port_status()
     if mesh_nodes is not None:
-        mesh_nodes = collect_mesh_nodes(router, logger)
+        mesh_nodes = collect_mesh_nodes(router, logger, cleanup_capture)
     # Independent of mesh_nodes: tplinkrouterc6u 5.44+ no longer fills ap_name/signal
     # in get_status(); merge from get_mesh_clients when the user opted in at setup.
     if mesh_ap_list is not None:
@@ -186,7 +193,10 @@ def collect_status(
     if hasattr(router, "get_sms") and lte_status is not None:
         sms_list = safe_call(router.get_sms, logger, "fetch SMS")
     if reservations is not None:
-        reservations = safe_call(router.get_ipv4_reservations, logger, "fetch IPv4 reservations")
+        getter = router.get_ipv4_reservations
+        if cleanup_capture is not None:
+            getter = partial(cleanup_capture.read, "reservations", getter)
+        reservations = safe_call(getter, logger, "fetch IPv4 reservations")
     if led_status is not None:
         led_status = safe_call(
             router.led_status, logger, "fetch LED status", level=logging.DEBUG
@@ -200,12 +210,15 @@ def collect_status(
             router.get_access_control, logger, "fetch Access Control status", default=access_control
         )
     if blocked_devices is not None:
-        blocked_devices = safe_call(
-            router.get_blocked_devices, logger, "fetch blocked devices", default=blocked_devices
-        )
+        getter = router.get_blocked_devices
+        if cleanup_capture is not None:
+            getter = partial(cleanup_capture.read, "blocked", getter)
+        blocked_devices = safe_call(getter, logger, "fetch blocked devices", default=blocked_devices)
     repeater_status = collect_repeater_status(
         router, logger, default=repeater_status
     )
+    if cleanup_capture is not None:
+        cleanup_capture.complete(status)
     return (
         status,
         lte_status,

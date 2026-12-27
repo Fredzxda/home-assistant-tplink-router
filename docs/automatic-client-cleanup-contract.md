@@ -38,5 +38,9 @@ Scope by config entry and verified client identity; normalize and validate MACs,
 
 See [HA-TP-04a development record](automatic-client-cleanup-ha-tp-04a.md) for implementation, local evidence, limitations and the next step. No production changes or integration qualification are claimed.
 
+## HA-TP-04b.1 — Observation adapter and read-only safety preflight
+
+See [HA-TP-04b development record](automatic-client-cleanup-ha-tp-04b.md). Optional collector capture is implemented and unit-tested, with no additional router requests in the tested scenarios. The live coordinator does not yet invoke the capture, and no registry mutation path has been enabled. A qualified active-client view can establish R1 offline evidence for absent clients, independently of R2's complete historical inventory; neither coverage claim may be assumed from get_status success alone.
+
 ## Next step
-HA-TP-04b: qualify and wire the R1 observation/protection adapter and shared safe-removal mechanism. Integrate per-entry storage lifecycle and platform suppression; expose independent options, simulation, persistent diagnostic rediscovery switch and three diagnostic sensors before any live removal. Keep R2 gated. Complete baseline regression comparison and full local regression tests before intentional CI qualification.
+HA-TP-04b.2: wire the capture into serialized coordinator polling and failure/pause/stop paths; implement and qualify actual HA registry evidence, storage lifecycle and reference/customization protections. Keep the executor closed until revalidation and durable suppression/removal ordering are qualified. Integrate platform suppression, independent options, simulation, persistent diagnostic rediscovery switch and three diagnostic sensors before any live removal. Keep R2 gated. Complete baseline regression comparison and full local regression tests before intentional CI qualification.
