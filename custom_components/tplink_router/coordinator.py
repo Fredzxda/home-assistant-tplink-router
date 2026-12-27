@@ -39,6 +39,7 @@ from .const import (
 )
 from .utils import safe_call, is_retryable_error
 from .cleanup_observation import PollCapture
+from .cleanup_poll import CleanupPollState
 from .wifi_password import (
     WIFI_PASSWORD_POLL_EVERY,
     collect_wifi_passwords,
@@ -317,7 +318,8 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
         self.reservations: list[IPv4Reservation] | None = reservations
         self.support_dhcp_reservations = support_dhcp_reservations
 
-        self.scan_stopped_at: datetime | None = None
+        self.cleanup_poll = CleanupPollState()
+        self._scan_stopped_at: datetime | None = None
         self.removal_reload_unsub: CALLBACK_TYPE | None = None
         self._last_update_time: datetime | None = None
         self._sms_hashes: set[str] = set()
@@ -337,9 +339,25 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
     def _should_stop_polling(self) -> bool:
         return self._shutting_down or bool(getattr(self.hass, "is_stopping", False))
 
+    @property
+    def scan_stopped_at(self) -> datetime | None:
+        return self._scan_stopped_at
+
+    @scan_stopped_at.setter
+    def scan_stopped_at(self, value: datetime | None) -> None:
+        self._scan_stopped_at = value
+        if value is not None:
+            self._invalidate_cleanup_poll()
+
+    def _invalidate_cleanup_poll(self) -> None:
+        state = getattr(self, "cleanup_poll", None)
+        if state is not None:
+            state.invalidate()
+
     async def async_stop(self) -> None:
         """Stop scheduled polls and skip further router requests (unload/reload)."""
         self._shutting_down = True
+        self._invalidate_cleanup_poll()
         await self.async_shutdown()
 
     @staticmethod
@@ -353,7 +371,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
         return TplinkRouterProvider.get_clients()[client_class]
 
     @staticmethod
-    def request(router: AbstractRouter, callback: Callable):
+    def request(router: AbstractRouter, callback: Callable, logout_failed: Callable | None = None):
         router.authorize()
         try:
             return callback()
@@ -361,11 +379,13 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
             try:
                 router.logout()
             except Exception:
-                # A failed logout must not fail the request that already finished.
-                pass
+                # Keep normal status behavior, but discard cleanup evidence.
+                if logout_failed is not None:
+                    logout_failed()
 
     async def _run_router_request(self, callback: Callable) -> Any:
         async with self._lock:
+            self._invalidate_cleanup_poll()
             return await self.hass.async_add_executor_job(
                 TPLinkRouterCoordinator.request, self.router, callback
             )
@@ -472,11 +492,12 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self):
         retries = max(1, int(self.retries))
         last_error: Exception | None = None
+        cleanup_state = getattr(self, "cleanup_poll", None)
 
         # Count a password poll once per update, not once per retry.
         wifi_poll_counted = False
 
-        def update_once():
+        def update_once(capture: PollCapture | None):
             nonlocal wifi_poll_counted
             # Blacklist every cycle; enable/mode every Nth (get_access_control is 2 reads).
             self._access_control_poll_count += 1
@@ -510,6 +531,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                     self.blocked_devices,
                     poll_access_control_status=poll_ac_status,
                     repeater_status=self.repeater_status,
+                    cleanup_capture=capture,
                 )
                 if poll_wifi_passwords:
                     # Tests construct coordinators without calling __init__.
@@ -526,16 +548,20 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                     )
                 return collected
 
-            return TPLinkRouterCoordinator.request(self.router, collect)
+            return TPLinkRouterCoordinator.request(
+                self.router, collect, capture.reset if capture is not None else None
+            )
 
         for attempt in range(retries):
             if self._should_stop_polling():
+                self._invalidate_cleanup_poll()
                 return
             try:
                 # Hold the router lock only for the authorize/request/logout cycle,
                 # not for inter-attempt backoff, so switch/reboot/SMS can proceed.
                 async with self._lock:
                     if self._should_stop_polling():
+                        self._invalidate_cleanup_poll()
                         return
                     if self.scan_stopped_at is not None:
                         # scan_pause_minutes == 0 keeps fetching paused until turned
@@ -547,9 +573,11 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                                 - timedelta(minutes=self.scan_pause_minutes)
                             )
                         ):
+                            self._invalidate_cleanup_poll()
                             return
                         self.scan_stopped_at = None
 
+                    capture = cleanup_state.begin() if cleanup_state is not None else None
                     (
                         self.status,
                         self.lte_status,
@@ -565,13 +593,22 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                         self.access_control,
                         self.blocked_devices,
                         self.repeater_status,
-                    ) = await self.hass.async_add_executor_job(update_once)
+                    ) = await self.hass.async_add_executor_job(update_once, capture)
 
-                if sms_list is not None:
-                    self._process_sms_list(sms_list)
-                self._last_update_time = datetime.now()
+                    if sms_list is not None:
+                        self._process_sms_list(sms_list)
+                    self._last_update_time = datetime.now()
+                    if capture is not None:
+                        if self._should_stop_polling() or self.scan_stopped_at is not None:
+                            cleanup_state.invalidate()
+                        else:
+                            cleanup_state.finish(capture)
                 return
+            except asyncio.CancelledError:
+                self._invalidate_cleanup_poll()
+                raise
             except Exception as error:
+                self._invalidate_cleanup_poll()
                 if not is_retryable_error(error):
                     raise
                 last_error = error
@@ -583,6 +620,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                 )
                 if attempt < retries - 1:
                     if self._should_stop_polling():
+                        self._invalidate_cleanup_poll()
                         return
                     await asyncio.sleep(self.backoff_seconds * (attempt + 1))
 
