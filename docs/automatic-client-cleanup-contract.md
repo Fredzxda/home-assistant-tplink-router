@@ -1,6 +1,6 @@
 # Automatic client cleanup — development contract (HA-TP-03)
 
-Status: proposed implementation contract, 2026-12-27. Rule 2 activation blocked pending inventory qualification.
+Status: implementation contract, 2026-12-27. HA-TP-04a decision engine and persistence implemented in isolation; integration qualification pending. Rule 2 activation blocked pending inventory qualification.
 
 ## Baseline and scope
 Integration 2.54.0, commit 4f81c39e2117af163682f85ea615c6d4b2dcf13a; tplinkrouterc6u 5.48.0. Single development branch dev/automatic-client-cleanup. Installed integration previously observed at 2.53.0 / library 5.47.0; regression comparison remains required. Cleanup concerns Home Assistant registry entries, not deletion of router records. No router configuration writes.
@@ -30,5 +30,9 @@ Scope by config entry and verified client identity; normalize and validate MACs,
 6. Existing tracker allowlist, mesh, sensors, access control, offline timeout and manual removal regression tests. Run local tests before intentional CI delivery; qualify simulation on real HA before enabling deletion.
 7. R2 must remain unavailable for live deletion until positive controlled inventory evidence distinguishes retained offline from manually deleted clients.
 
+## HA-TP-04a — Decision engine and persistence
+
+See [HA-TP-04a development record](automatic-client-cleanup-ha-tp-04a.md) for implementation, local evidence, limitations and the next step. No production changes or integration qualification are claimed.
+
 ## Next step
-HA-TP-04: inspect exact baseline and prior release differences, implement R1 and shared safety/simulation infrastructure; keep R2 gated. No production changes or qualification claimed by this document.
+HA-TP-04b: qualify and wire the R1 observation/protection adapter and shared safe-removal mechanism. Integrate per-entry storage lifecycle and platform suppression; expose independent options and simulation before any live removal. Keep R2 gated. Complete baseline regression comparison and full local regression tests before intentional CI qualification.

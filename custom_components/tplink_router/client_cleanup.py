@@ -1,0 +1,203 @@
+"""Decision-only client cleanup; no router or registry side effects."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+from typing import Iterable
+
+from .mac_identity import canonical_mac
+
+
+DEFAULT_OFFLINE_SECONDS = 24 * 60 * 60
+
+
+def _seconds(value: object) -> float:
+    if type(value) not in (int, float) or not isfinite(value) or value < 0:
+        raise ValueError("Invalid cleanup duration")
+    return float(value)
+
+
+def _macs(values: Iterable[str]) -> set[str]:
+    if isinstance(values, (str, bytes, dict)):
+        raise ValueError("Invalid MAC collection")
+    result = set()
+    for value in values:
+        mac = canonical_mac(value)
+        if mac in result:
+            raise ValueError("Ambiguous MAC collection")
+        result.add(mac)
+    return result
+
+
+def _local_unicast(mac: str) -> bool:
+    return int(mac[:2], 16) & 3 == 2
+
+
+@dataclass(frozen=True)
+class CleanupOptions:
+    rule1: bool = False
+    rule2: bool = False
+    simulation: bool = True
+    offline_seconds: float = DEFAULT_OFFLINE_SECONDS
+
+    def __post_init__(self) -> None:
+        if any(type(value) is not bool for value in (self.rule1, self.rule2, self.simulation)):
+            raise ValueError("Invalid cleanup flags")
+        if not _seconds(self.offline_seconds):
+            raise ValueError("Offline threshold must be positive")
+
+
+@dataclass(frozen=True)
+class Observation:
+    """Explicit, qualified evidence; missing clients are never inferred offline here.
+
+    Known clients are verified registry identities for this entry. The adapter
+    must deduplicate identical records or reject ambiguous identities, and supply
+    fresh protection data (None means unknown), including registry protections.
+    """
+    known: Iterable[str] = ()
+    online: Iterable[str] = ()
+    offline: Iterable[str] = ()
+    protected: Iterable[str] | None = None
+    reliable: bool = False
+
+
+@dataclass(frozen=True)
+class Decision:
+    mac: str
+    reason: str
+    offline_seconds: float
+    simulation: bool
+    rule: str = "R1"
+
+    @property
+    def candidate(self) -> bool:
+        return self.reason == "threshold_exceeded"
+
+    @property
+    def live_candidate(self) -> bool:
+        return self.candidate and not self.simulation
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    status: str
+    rule2_status: str
+    decisions: tuple[Decision, ...] = ()
+
+
+class CleanupEngine:
+    """One instance per config entry; caller serializes poll/save/removal.
+
+    Monotonic time is process-local. Any lost continuity restarts the interval,
+    including reload/restart; persisted suppression survives only in live mode.
+    Decisions are proposals, not registry removal authorizations.
+    """
+
+    def __init__(self, options: CleanupOptions, *, max_gap_seconds: float, state: dict | None = None):
+        self.options = options
+        self.max_gap_seconds = _seconds(max_gap_seconds)
+        if not self.max_gap_seconds:
+            raise ValueError("Maximum observation gap must be positive")
+        self._elapsed: dict[str, float] = {}
+        self._suppressed: set[str] = set()
+        if state is not None:
+            self._restore(state)
+        if not options.rule1 or options.simulation:
+            self._suppressed.clear()
+        if not options.rule1:
+            self._elapsed.clear()
+        self._last_at: float | None = None
+        self._decisions: tuple[Decision, ...] = ()
+
+    def _restore(self, state: dict) -> None:
+        if not isinstance(state, dict) or set(state) != {"offline_seconds", "suppressed"}:
+            raise ValueError("Invalid cleanup state")
+        elapsed, suppressed = state["offline_seconds"], state["suppressed"]
+        if not isinstance(elapsed, dict) or not isinstance(suppressed, list):
+            raise ValueError("Invalid cleanup state")
+        for raw, seconds in elapsed.items():
+            mac = canonical_mac(raw)
+            if mac != raw or not _local_unicast(mac):
+                raise ValueError("Invalid persisted client identity")
+            self._elapsed[mac] = _seconds(seconds)
+        self._suppressed = _macs(suppressed)
+        if any(canonical_mac(raw) != raw or not _local_unicast(raw) for raw in suppressed):
+            raise ValueError("Invalid persisted suppression")
+
+    def snapshot(self) -> dict:
+        return {"offline_seconds": dict(sorted(self._elapsed.items())), "suppressed": sorted(self._suppressed)}
+
+    def invalidate(self) -> None:
+        """Break offline continuity after a failed poll, pause or lifecycle change."""
+        self._elapsed.clear()
+        self._last_at = None
+        self._decisions = ()
+
+    def observe(self, observation: Observation, *, now: float) -> Evaluation:
+        self._decisions = ()
+        r2 = "inventory_unqualified" if self.options.rule2 else "disabled"
+        try:
+            now = _seconds(now)
+            known = _macs(observation.known)
+            online = _macs(observation.online)
+            offline = _macs(observation.offline)
+            protected = None if observation.protected is None else _macs(observation.protected)
+            if observation.reliable is not True or online & offline:
+                raise ValueError("Unreliable observation")
+        except (TypeError, ValueError, OverflowError):
+            self.invalidate()
+            return Evaluation("unreliable_observation", r2)
+
+        self._suppressed.difference_update(online)
+        if protected is not None:
+            self._suppressed.difference_update(protected)
+        delta = 0.0 if self._last_at is None else now - self._last_at
+        if self._last_at is None or not 0 <= delta <= self.max_gap_seconds:
+            self._elapsed.clear()
+            delta = 0.0
+        self._last_at = now
+        previous = self._elapsed
+        self._elapsed = {}
+        decisions = []
+        for mac in sorted(known):
+            seconds = 0.0
+            if not self.options.rule1:
+                reason = "disabled"
+            elif not _local_unicast(mac):
+                reason = "not_local_unicast"
+            elif mac in online:
+                reason = "online"
+            elif mac not in offline:
+                reason = "offline_unconfirmed"
+            else:
+                seconds = previous[mac] + delta if mac in previous else 0.0
+                self._elapsed[mac] = seconds
+                if protected is None:
+                    reason = "protection_unknown"
+                elif mac in protected:
+                    reason = "protected"
+                elif mac in self._suppressed:
+                    reason = "already_removed"
+                elif seconds <= self.options.offline_seconds:
+                    reason = "threshold_not_exceeded"
+                else:
+                    reason = "threshold_exceeded"
+            decisions.append(Decision(mac, reason, seconds, self.options.simulation))
+        self._decisions = tuple(decisions)
+        return Evaluation("ok", r2, self._decisions)
+
+    def record_removed(self, decision: Decision) -> None:
+        """Record suppression only after the later registry layer confirms removal."""
+        if not decision.live_candidate or not any(item is decision for item in self._decisions):
+            raise ValueError("Not a current live cleanup candidate")
+        self._suppressed.add(decision.mac)
+        self._elapsed.pop(decision.mac, None)
+        self._decisions = tuple(item for item in self._decisions if item is not decision)
+
+    def is_suppressed(self, mac: str) -> bool:
+        """Keep a confirmed removal suppressed until reliable online/protected evidence."""
+        try:
+            return self.options.rule1 and not self.options.simulation and canonical_mac(mac) in self._suppressed
+        except ValueError:
+            return False
