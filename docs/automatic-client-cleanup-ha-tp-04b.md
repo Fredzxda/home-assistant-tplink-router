@@ -91,3 +91,37 @@ Full coordinator module, actual router, HA registry, HA 3.14 dependency environm
 ### Resume — HA-TP-04b.2b
 
 Implement actual HA registry evidence and physical deletion transaction, including persisted pending intent and recovery from interruption, with final revalidation and proof that device and all owned entities disappear. Do not call mutation until scope, reference protection, suppression and persistence are qualified. Wire lifecycle of Store, simulation, independent options, rediscovery switch and diagnostics; qualify R1 active-client coverage and protections separately. Keep R2 closed. 
+
+
+## HA-TP-04b.2b — Physical deletion and journal (implemented, isolated tests)
+
+Parent: a24db98b2bc4d34085ff6d3b31028d68410faafd.
+
+- `cleanup_registry_delete.py`: read-only adapter for the existing RegistryEvidence contract; verifies MAC identity, per-entry ownership, tracker/blocked-switch/Wi-Fi sensor identity, restored mesh markers, shared/composite devices, children and via-device relationships, visible customization flags, and includes disabled entities. Reference evidence is provided by an explicit callback. No negative reference or customization clearance is assumed by default; renamed entities and external references remain unqualified. The caller must pass the entry router identity and actual Wi-Fi keys from the existing tracker helper.
+- The deletion implementation calls entity_registry.async_remove for every exact owned entity, checks absence, calls device_registry.async_remove_device, then verifies that the device, MAC lookup and planned entity IDs are absent from the active registries. It does not merely set not_home, hide, or disable. Scope and device/entity identity are checked again before the first removal. No router writes, no modification of automations or dashboards. Standard HA deleted-entry tombstones are not visible devices and remain under HA ownership.
+- `cleanup_transaction.py`: per-entry private HA Store journal (tplink_router.cleanup_removal.<entry_id>, version 1). Default live gate closed. Save intent before mutation; revalidate again after the asynchronous write; no await between final revalidation, physical removal and absence check. Persist a removal receipt only after observed absence. Finalization requires an idempotent async callback to durably persist confirmed history/exclusion before clearing the receipt. An interrupted or partial intent stays pending and is not automatically replayed. A completed receipt can be finalized after checking absence again. Config-entry removal method provided, not wired yet.
+- Caller is responsible for a shared lifecycle lock, suspending discovery throughout the transaction, freshly evaluating the engine's live decision and all protection/reference checks immediately before mutation, and idempotent confirmed state persistence. The module is not invoked in the live integration.
+- Reviewed HA Core registry source at 2026.12.0 and checked the same main-device APIs/child lookup/composite support exist at minimum supported 2026.9.0. Core BaseRegistry uses delayed persistence (10 seconds in normal running state, 180 seconds during startup). The journal receipt proves in-memory absence, not atomic persistence of the HA registries. A crash after clearing the receipt could restore an old HA registry snapshot. Therefore reconcile persistent exclusions and pending receipts with actual registry state before enabling discovery on startup; report an inconsistency and do not blindly repeat deletion. No forced private storage flush or direct .storage edit. This remains a live qualification gate.
+
+### Actual local verification
+
+Direct git ls-remote failed (Could not resolve host: github.com). GitHub connector read/write verified. Python 3.13.5, pytest 9.0.2; Home Assistant, tplinkrouterc6u and flake8 not installed. Used a scratch namespace-package harness with the exact canonical_mac implementation (parent blob 7258ea5fd163acdae34a17546f3edbc38b839d21) and minimal reproductions of the existing RemovalPlan, RegistryClient and RegistryEvidence dataclass fields. The new implementation files and new test file were executed verbatim with simulated HA registry and journal backends.
+
+```text
+python -m pytest -q -p no:cacheprovider
+25 passed in 0.08s
+python -m compileall -q custom_components tests
+PASS (scratch harness)
+120-character line length check: PASS (three new files)
+```
+
+Cases: physical removal of active and disabled entities, closed gate, revalidation after journal save, failed intent/receipt/history save, partial entity deletion, restart recovery, foreign/shared/composite/child/via identity checks, changed entity set, malformed plan, journal removal, registry reference/customization uncertainty and positive protections. No real HA registry, HA Store, full previous suite or flake8 execution. Prior test totals are historical, not re-executed in this step.
+
+Local git blob hashes matched the prepared GitHub blobs:
+- cleanup_transaction.py: c206de0742260cd5a3d204ed61ba02e2284fce56
+- cleanup_registry_delete.py: 9932eaaa793262223011602b024fc55a291abb06
+- test_cleanup_transaction.py: 9b9bbe1ca8141038e8b97d6beb9707973c91d215
+
+### Resume — HA-TP-04b.2c
+
+Wire the coordinator consumer, per-entry Store and journal lifecycle; establish actual reference/customization checks (including renamed IDs), qualified active-client/protection coverage, and idempotent history persistence/recovery. Reconcile delayed HA registry persistence at startup before platform discovery. Provide uniform suppression on tracker/sensor/blocked-switch discovery and restoration, and reuse the existing debounced reload or equivalent safe in-memory eviction. Expose rule options, simulation, persistent global rediscovery switch and diagnostics. Keep destructive calls disabled until complete qualification. R2 remains blocked; no Tether investigation, deployment, release, version change, intentional CI dispatch or main change.
