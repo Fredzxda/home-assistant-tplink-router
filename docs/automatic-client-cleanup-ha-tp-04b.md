@@ -284,3 +284,14 @@ Parent: cd35237275fedd4fa698182e286bed00d711ace4. Baseline 2.55.0 / 5.49.0.
 ### Resume — HA-TP-05 (qualification)
 
 Do not add further user-facing features before addressing the remaining qualification gates. Obtain an actual compatible local Python/HA/library environment, run full regression/flake8, then intentional CI. Verify actual HA platform/entity add/remove races, update listener behavior, registry/customization/reference safety and source completeness; qualify BE800 simulation before any explicit live approval. Do not equate this implementation with operational cleaning. Preserve the independent BE800 diagnostic workstream.
+
+
+## HA-TP-05a — Direct field-test build preparation (2026-12-29)
+
+User requested direct testing on the existing HA installation. Read-only MCP preflight confirmed HA Core 2026.12.3 running, one loaded tplink_router config entry, official Marketplace repository installed v2.55.0, compatible minimum HA 2026.9.0. Fork is public, detected as a custom integration but not currently registered. Latest full HA backup listed 2026-12-28 05:14 local (ced0b46c). No deployment, config entry modification, or restart yet. Source version changed to 2.55.0-dev.1 on development branch only; library remains 5.49.0.
+
+The factory retains simulation and closed gates. Added a strictly observational field preview when R1 or R2 is requested and status remains unqualified. It summarizes existing captures without a new router request, does not call the engine to authorize decisions, and exposes no client MACs, credentials or exclusion changes. Unknown reads remain null rather than zero. Failure invalidates preview. Actual raw structural counts cannot prove offline continuity, complete association coverage or eligibility. This makes the initial trial useful while safety qualification is incomplete.
+
+Local scratch source blobs matched pinned parent. Python 3.13.5: 77 tests passed (75 previous + 2 new), compileall and 120-character line length checks passed for changed/new Python files. HA-specific UI tests, full regression, actual library, flake8 remain unexecuted. GitHub direct checkout still failed DNS; GitHub connector read/write available. Exact tested source blobs checked before publication. No CI dispatch, main change, live removal authorization or rule 2 investigation.
+
+Deployment path should preserve the existing config entry and the original v2.55.0 directory. Do not remove the integration or edit .storage. Do not reboot the NAS or HA VM. First observe startup, new diagnostics, field_preview and switch persistence; retain all protections and do not claim a simulated deletion candidate from unqualified capture counts.

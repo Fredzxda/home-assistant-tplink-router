@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.1: add a read-only unqualified field preview to the cleanup diagnostics for initial HA installation testing. Effective simulation and all live qualification gates remain closed.
+
 ### Added
 - Development preview: independent client cleanup options, configurable offline delay, mandatory effective simulation until qualification, per-entry rediscovery diagnostic switch and three cleanup diagnostic sensors. Live removal and rule 2 remain gated. Translations in all 15 locales.
 

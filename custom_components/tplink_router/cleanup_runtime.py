@@ -4,6 +4,7 @@ from time import monotonic
 
 from .cleanup_observation import build_observation
 from .cleanup_removal import prepare_removal
+from .cleanup_preview import summarize_capture
 from .client_cleanup import CleanupDiagnostics, CleanupOptions
 from .cleanup_preferences import (
     CONF_CLEANUP_RULE1, CONF_CLEANUP_RULE2, CONF_CLEANUP_SIMULATION,
@@ -32,7 +33,8 @@ class CleanupRuntime:
     def __init__(self, engine, persistence, transaction, read_registry, entry_id, logger,
                  *, qualification=CleanupQualification(), clock=monotonic,
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
-                 registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None):
+                 registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None,
+                 field_preview=False):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -60,6 +62,8 @@ class CleanupRuntime:
         self._online_qualified = False
         self._diagnostic_listeners = []
         self.requested_simulation = True
+        self.field_preview = field_preview
+        self.preview = None
 
     @property
     def diagnostics(self):
@@ -121,6 +125,7 @@ class CleanupRuntime:
     def invalidate(self):
         self.engine.invalidate()
         self._online_qualified = False
+        self.preview = None
         self.evaluation = None
         if not self._blocked:
             self.status = "waiting_for_poll"
@@ -267,6 +272,14 @@ class CleanupRuntime:
             self.status = "disabled"
             return
         try:
+            if self.field_preview and not self.qualification.status:
+                self.invalidate()
+                raw = poll.evidence(
+                    qualified=True, qualified_protections=frozenset({"mesh", "reservations", "blocked"})
+                )
+                self.preview = summarize_capture(raw)
+                self.status = "unqualified_observation"
+                return
             source = poll.evidence(
                 qualified=self.qualification.status,
                 online_coverage_qualified=self.qualification.online_coverage,
@@ -348,7 +361,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         refresh_evidence=coordinator._async_cleanup_refresh if coordinator is not None else None,
         registry_remove=registry.remove, lifecycle_ok=lifecycle_ok,
         after_removal=(lambda plan: coordinator.cleanup_platform_caches.forget(plan.mac))
-        if coordinator is not None else None, platform_absent=platform_absent,
+        if coordinator is not None else None, platform_absent=platform_absent, field_preview=True,
     )
     runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()

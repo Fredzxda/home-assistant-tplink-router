@@ -57,6 +57,7 @@ class CleanupDiagnosticSensor(TPLinkStableObjectIdMixin, CoordinatorEntity, Sens
             "simulation_requested": runtime.requested_simulation,
             "simulation_effective": runtime.engine.options.simulation,
             "live_qualified": runtime.qualification.live,
+            "field_preview": getattr(runtime, "preview", None),
         }
 
     async def async_added_to_hass(self):
