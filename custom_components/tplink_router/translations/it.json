@@ -28,7 +28,11 @@
           "support_dhcp_reservations": "Includi sensore prenotazioni DHCP e servizi aggiungi/elimina",
           "support_serving_cells": "Includi sensori LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Regola 1: pulire i client offline con indirizzi MAC amministrati localmente (solo Home Assistant)",
+          "cleanup_rule2": "Regola 2: riconciliare con l’inventario del router (bloccata fino alla validazione)",
+          "cleanup_simulation": "Modalità simulazione richiesta (obbligatoria fino alla validazione)",
+          "cleanup_offline_seconds": "Durata offline in secondi (86400 = 24 ore)"
         }
       }
     }
@@ -57,7 +61,11 @@
           "support_dhcp_reservations": "Includi sensore prenotazioni DHCP e servizi aggiungi/elimina",
           "support_serving_cells": "Includi sensori LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Regola 1: pulire i client offline con indirizzi MAC amministrati localmente (solo Home Assistant)",
+          "cleanup_rule2": "Regola 2: riconciliare con l’inventario del router (bloccata fino alla validazione)",
+          "cleanup_simulation": "Modalità simulazione richiesta (obbligatoria fino alla validazione)",
+          "cleanup_offline_seconds": "Durata offline in secondi (86400 = 24 ore)"
         }
       }
     }
@@ -409,6 +417,15 @@
             "name": "Wi-Fi QR"
           }
         }
+      },
+      "cleanup_cleaned_clients": {
+        "name": "Client ripuliti"
+      },
+      "cleanup_excluded_clients": {
+        "name": "Client esclusi"
+      },
+      "cleanup_excluded_online_clients": {
+        "name": "Client esclusi attualmente online"
       }
     },
     "binary_sensor": {
@@ -488,6 +505,9 @@
       },
       "vpn_device": {
         "name": "Instradamento VPN {name}"
+      },
+      "cleanup_rediscovery_allowed": {
+        "name": "Consenti il rilevamento dei client rimossi"
       }
     },
     "button": {

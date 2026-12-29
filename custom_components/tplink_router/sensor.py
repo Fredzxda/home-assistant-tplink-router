@@ -30,6 +30,7 @@ from .const import DOMAIN, CONF_SUPPORT_TRACKER
 from .utils import allowlist_macs, mac_allowed
 from .coordinator import TPLinkRouterCoordinator
 from .cleanup_discovery import client_discovery_allowed
+from .cleanup_entities import CLEANUP_SENSOR_DESCRIPTIONS, CleanupDiagnosticSensor
 from .cleanup_platforms import register_client_cache
 from .entity_ids import TPLinkStableObjectIdMixin, stable_object_id
 from .port import find_port_status, update_port_items
@@ -917,6 +918,8 @@ async def async_setup_entry(
     if coordinator.reservations is not None:
         sensors.append(TPLinkRouterReservationsSensor(coordinator))
 
+    if getattr(coordinator, "cleanup_runtime", None) is not None:
+        sensors.extend(CleanupDiagnosticSensor(coordinator, desc) for desc in CLEANUP_SENSOR_DESCRIPTIONS)
     async_add_entities(sensors, False)
 
     tracked: set[int] = set()

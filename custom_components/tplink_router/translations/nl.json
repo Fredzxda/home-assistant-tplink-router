@@ -28,7 +28,11 @@
           "support_dhcp_reservations": "DHCP-reserveringssensor en toevoeg-/verwijderservices opnemen",
           "support_serving_cells": "LTE serving cells-sensoren opnemen",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Regel 1: offline clients met lokaal beheerde MAC-adressen opruimen (alleen Home Assistant)",
+          "cleanup_rule2": "Regel 2: afstemmen op de routerinventaris (geblokkeerd tot validatie)",
+          "cleanup_simulation": "Aangevraagde simulatiemodus (verplicht tot validatie)",
+          "cleanup_offline_seconds": "Offlineduur in seconden (86400 = 24 uur)"
         }
       }
     }
@@ -57,7 +61,11 @@
           "support_dhcp_reservations": "DHCP-reserveringssensor en toevoeg-/verwijderservices opnemen",
           "support_serving_cells": "LTE serving cells-sensoren opnemen",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Regel 1: offline clients met lokaal beheerde MAC-adressen opruimen (alleen Home Assistant)",
+          "cleanup_rule2": "Regel 2: afstemmen op de routerinventaris (geblokkeerd tot validatie)",
+          "cleanup_simulation": "Aangevraagde simulatiemodus (verplicht tot validatie)",
+          "cleanup_offline_seconds": "Offlineduur in seconden (86400 = 24 uur)"
         }
       }
     }
@@ -409,6 +417,15 @@
             "name": "Wi-Fi QR"
           }
         }
+      },
+      "cleanup_cleaned_clients": {
+        "name": "Opgeruimde clients"
+      },
+      "cleanup_excluded_clients": {
+        "name": "Uitgesloten clients"
+      },
+      "cleanup_excluded_online_clients": {
+        "name": "Uitgesloten clients die nu online zijn"
       }
     },
     "binary_sensor": {
@@ -488,6 +505,9 @@
       },
       "vpn_device": {
         "name": "VPN-routering {name}"
+      },
+      "cleanup_rediscovery_allowed": {
+        "name": "Herontdekking van verwijderde clients toestaan"
       }
     },
     "button": {

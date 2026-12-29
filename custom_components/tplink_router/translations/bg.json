@@ -28,7 +28,11 @@
           "support_dhcp_reservations": "Включи сензор и услуги за DHCP резервации (добавяне/изтриване)",
           "support_serving_cells": "Включи сензори за LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Правило 1: почистване на офлайн клиенти с локално администрирани MAC адреси (само в Home Assistant)",
+          "cleanup_rule2": "Правило 2: сверяване с инвентара на рутера (блокирано до проверка)",
+          "cleanup_simulation": "Заявен режим на симулация (задължителен до проверка)",
+          "cleanup_offline_seconds": "Време офлайн в секунди (86400 = 24 часа)"
         }
       }
     }
@@ -57,7 +61,11 @@
           "support_dhcp_reservations": "Включи сензор и услуги за DHCP резервации (добавяне/изтриване)",
           "support_serving_cells": "Включи сензори за LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Правило 1: почистване на офлайн клиенти с локално администрирани MAC адреси (само в Home Assistant)",
+          "cleanup_rule2": "Правило 2: сверяване с инвентара на рутера (блокирано до проверка)",
+          "cleanup_simulation": "Заявен режим на симулация (задължителен до проверка)",
+          "cleanup_offline_seconds": "Време офлайн в секунди (86400 = 24 часа)"
         }
       }
     }
@@ -409,6 +417,15 @@
             "name": "Wi-Fi QR"
           }
         }
+      },
+      "cleanup_cleaned_clients": {
+        "name": "Почистени клиенти"
+      },
+      "cleanup_excluded_clients": {
+        "name": "Изключени клиенти"
+      },
+      "cleanup_excluded_online_clients": {
+        "name": "Изключени клиенти, които са онлайн"
       }
     },
     "binary_sensor": {
@@ -488,6 +505,9 @@
       },
       "vpn_device": {
         "name": "VPN маршрутизация {name}"
+      },
+      "cleanup_rediscovery_allowed": {
+        "name": "Разрешаване на повторно откриване на премахнати клиенти"
       }
     },
     "button": {

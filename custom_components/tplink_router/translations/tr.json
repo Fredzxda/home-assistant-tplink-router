@@ -28,7 +28,11 @@
           "support_dhcp_reservations": "DHCP rezervasyon sensörünü ve ekleme/silme servislerini dahil et",
           "support_serving_cells": "LTE serving cells sensörlerini ekle",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Kural 1: yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
+          "cleanup_rule2": "Kural 2: yönlendirici envanteriyle eşitle (doğrulanana kadar engelli)",
+          "cleanup_simulation": "İstenen simülasyon modu (doğrulanana kadar zorunlu)",
+          "cleanup_offline_seconds": "Çevrimdışı süre (saniye, 86400 = 24 saat)"
         }
       }
     }
@@ -57,7 +61,11 @@
           "support_dhcp_reservations": "DHCP rezervasyon sensörünü ve ekleme/silme servislerini dahil et",
           "support_serving_cells": "LTE serving cells sensörlerini ekle",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Kural 1: yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
+          "cleanup_rule2": "Kural 2: yönlendirici envanteriyle eşitle (doğrulanana kadar engelli)",
+          "cleanup_simulation": "İstenen simülasyon modu (doğrulanana kadar zorunlu)",
+          "cleanup_offline_seconds": "Çevrimdışı süre (saniye, 86400 = 24 saat)"
         }
       }
     }
@@ -409,6 +417,15 @@
             "name": "Wi-Fi QR"
           }
         }
+      },
+      "cleanup_cleaned_clients": {
+        "name": "Temizlenen istemciler"
+      },
+      "cleanup_excluded_clients": {
+        "name": "Hariç tutulan istemciler"
+      },
+      "cleanup_excluded_online_clients": {
+        "name": "Şu anda çevrimiçi olan hariç tutulmuş istemciler"
       }
     },
     "binary_sensor": {
@@ -488,6 +505,9 @@
       },
       "vpn_device": {
         "name": "VPN yönlendirme {name}"
+      },
+      "cleanup_rediscovery_allowed": {
+        "name": "Kaldırılan istemcilerin yeniden keşfine izin ver"
       }
     },
     "button": {

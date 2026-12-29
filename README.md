@@ -142,6 +142,14 @@ Optional client MAC allowlist (empty by default) creates a client device, Wi‑F
 
 It will also fire Home Assistant event when a device connects to router
 
+### Automatic client cleanup (development preview)
+
+The configuration and options forms expose independent cleanup rules. Rule 1 targets Home Assistant client devices with locally administered unicast MAC addresses that have been continuously confirmed offline for more than the configured delay (default 86400 seconds, or 24 hours). Rule 2 requires a qualified complete router inventory and remains blocked. Both rules default to off. Simulation is currently enforced even when the requested simulation setting is off: live deletion and source qualifications are not yet enabled.
+
+The router's diagnostic switch **Allow rediscovery of removed clients** defaults to on. It changes only Home Assistant discovery policy, not network access or the router blacklist. After a confirmed deletion, an offline MAC stays excluded; with rediscovery on, a reliable later connection can release the exclusion. With rediscovery off, previously excluded clients stay excluded even when online, subject to independent protections. The setting is per config entry and is retained when editing other options.
+
+Three diagnostic sensors report distinct cleaned MACs, currently excluded MACs, and excluded clients currently online (unavailable without qualified online coverage). The cleaned-client sensor exposes requested/effective simulation, rule requests, rule 2 availability and cleanup status as attributes. These controls are development scaffolding; no automatic deletion or new discovery exclusion is activated in the current build.
+
 ### Services
  - Send SMS message - Available only for MR LTE routers
  - Add DHCP Reservation (`tplink_router.add_reservation`) — available on c6u-family routers that implement `add_ipv4_reservation` (when enabled in options)

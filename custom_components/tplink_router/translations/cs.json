@@ -28,7 +28,11 @@
           "support_dhcp_reservations": "Zahrnout senzor DHCP rezervací a služby přidání/smazání",
           "support_serving_cells": "Zahrnout senzory LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Pravidlo 1: vyčistit odpojené klienty s lokálně spravovanými MAC adresami (pouze v Home Assistantu)",
+          "cleanup_rule2": "Pravidlo 2: sladit se seznamem zařízení routeru (blokováno do ověření)",
+          "cleanup_simulation": "Požadovaný režim simulace (povinný do ověření)",
+          "cleanup_offline_seconds": "Doba odpojení v sekundách (86400 = 24 hodin)"
         }
       }
     }
@@ -57,7 +61,11 @@
           "support_dhcp_reservations": "Zahrnout senzor DHCP rezervací a služby přidání/smazání",
           "support_serving_cells": "Zahrnout senzory LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Pravidlo 1: vyčistit odpojené klienty s lokálně spravovanými MAC adresami (pouze v Home Assistantu)",
+          "cleanup_rule2": "Pravidlo 2: sladit se seznamem zařízení routeru (blokováno do ověření)",
+          "cleanup_simulation": "Požadovaný režim simulace (povinný do ověření)",
+          "cleanup_offline_seconds": "Doba odpojení v sekundách (86400 = 24 hodin)"
         }
       }
     }
@@ -409,6 +417,15 @@
             "name": "Wi-Fi QR"
           }
         }
+      },
+      "cleanup_cleaned_clients": {
+        "name": "Vyčištění klienti"
+      },
+      "cleanup_excluded_clients": {
+        "name": "Vyloučení klienti"
+      },
+      "cleanup_excluded_online_clients": {
+        "name": "Vyloučení klienti aktuálně online"
       }
     },
     "binary_sensor": {
@@ -488,6 +505,9 @@
       },
       "vpn_device": {
         "name": "Směrování VPN {name}"
+      },
+      "cleanup_rediscovery_allowed": {
+        "name": "Povolit opětovné zjištění odstraněných klientů"
       }
     },
     "button": {

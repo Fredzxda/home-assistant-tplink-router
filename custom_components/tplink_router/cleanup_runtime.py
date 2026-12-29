@@ -4,7 +4,11 @@ from time import monotonic
 
 from .cleanup_observation import build_observation
 from .cleanup_removal import prepare_removal
-from .client_cleanup import CleanupOptions
+from .client_cleanup import CleanupDiagnostics, CleanupOptions
+from .cleanup_preferences import (
+    CONF_CLEANUP_RULE1, CONF_CLEANUP_RULE2, CONF_CLEANUP_SIMULATION,
+    CONF_CLEANUP_OFFLINE_SECONDS, CONF_CLEANUP_REDISCOVERY, DEFAULT_CLEANUP_OFFLINE_SECONDS,
+)
 from .cleanup_discovery import registry_exclusions_clear
 from .mac_identity import canonical_mac
 
@@ -53,6 +57,24 @@ class CleanupRuntime:
         self._generation = None
         self._last_save = clock()
         self._saved_exclusions = self._exclusions()
+        self._online_qualified = False
+        self._diagnostic_listeners = []
+        self.requested_simulation = True
+
+    @property
+    def diagnostics(self):
+        suppressed, cleaned = self._saved_exclusions
+        online = self.engine.diagnostics.excluded_online_clients if self._online_qualified else None
+        return CleanupDiagnostics(len(cleaned), len(suppressed), online)
+
+    def add_diagnostic_listener(self, callback):
+        self._diagnostic_listeners.append(callback)
+
+        def unsubscribe():
+            if callback in self._diagnostic_listeners:
+                self._diagnostic_listeners.remove(callback)
+
+        return unsubscribe
 
     def _exclusions(self):
         snapshot = self.engine.snapshot()
@@ -98,14 +120,20 @@ class CleanupRuntime:
 
     def invalidate(self):
         self.engine.invalidate()
+        self._online_qualified = False
         self.evaluation = None
         if not self._blocked:
             self.status = "waiting_for_poll"
+        for callback in tuple(self._diagnostic_listeners):
+            try:
+                callback()
+            except Exception:
+                self.logger.warning("TP-Link cleanup diagnostic update failed")
 
     def _block(self, reason):
         self._blocked = True
-        self.invalidate()
         self.status = reason
+        self.invalidate()
         self.logger.warning("TP-Link cleanup suspended: %s", reason)
 
     async def async_start(self):
@@ -250,6 +278,7 @@ class CleanupRuntime:
                 return
             evidence = build_observation(source, self.read_registry(), entry_id=self.entry_id)
             now = self.clock()
+            self._online_qualified = False
             result = self.engine.observe(evidence.observation, now=now)
             self.status = result.status
             self.evaluation = result
@@ -261,6 +290,8 @@ class CleanupRuntime:
             if self._generation != poll.continuity:
                 self.invalidate()
             else:
+                self._online_qualified = (getattr(source, "online_coverage_qualified", False) is True
+                                          and result.status == "ok")
                 await self._remove_one(poll, source, evidence, result, now)
         except Exception:
             self._block("observation_or_storage_error")
@@ -269,11 +300,11 @@ class CleanupRuntime:
 def cleanup_options(data):
     """Read independent entry flags; production deletion remains forced off."""
     return CleanupOptions(
-        rule1=data.get("cleanup_rule1", False),
-        rule2=data.get("cleanup_rule2", False),
+        rule1=data.get(CONF_CLEANUP_RULE1, False),
+        rule2=data.get(CONF_CLEANUP_RULE2, False),
         simulation=True,
-        offline_seconds=data.get("cleanup_offline_seconds", 86400),
-        rediscovery_allowed=data.get("cleanup_rediscovery_allowed", True),
+        offline_seconds=data.get(CONF_CLEANUP_OFFLINE_SECONDS, DEFAULT_CLEANUP_OFFLINE_SECONDS),
+        rediscovery_allowed=data.get(CONF_CLEANUP_REDISCOVERY, True),
     )
 
 
@@ -319,5 +350,6 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         after_removal=(lambda plan: coordinator.cleanup_platform_caches.forget(plan.mac))
         if coordinator is not None else None, platform_absent=platform_absent,
     )
+    runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()
     return runtime

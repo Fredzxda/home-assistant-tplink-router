@@ -15,6 +15,10 @@ from .const import (
     DEFAULT_SCAN_PAUSE, DEFAULT_OFFLINE_TIMEOUT, MAX_SCAN_RETRIES, MAX_SCAN_BACKOFF,
     MAX_SCAN_PAUSE, MAX_OFFLINE_TIMEOUT,
 )
+from .cleanup_preferences import (
+    CONF_CLEANUP_RULE1, CONF_CLEANUP_RULE2, CONF_CLEANUP_SIMULATION,
+    CONF_CLEANUP_OFFLINE_SECONDS, DEFAULT_CLEANUP_OFFLINE_SECONDS, preserve_rediscovery,
+)
 from .coordinator import TPLinkRouterCoordinator
 from .utils import parse_tracker_allowlist
 from homeassistant.const import (
@@ -43,6 +47,18 @@ OFFLINE_TIMEOUT_SCHEMA = vol.All(
     vol.Coerce(int),
     vol.Range(min=0, max=MAX_OFFLINE_TIMEOUT),
 )
+
+
+def _cleanup_fields(data):
+    return {
+        vol.Optional(CONF_CLEANUP_RULE1, default=data.get(CONF_CLEANUP_RULE1, False)): cv.boolean,
+        vol.Optional(CONF_CLEANUP_RULE2, default=data.get(CONF_CLEANUP_RULE2, False)): cv.boolean,
+        vol.Optional(CONF_CLEANUP_SIMULATION, default=data.get(CONF_CLEANUP_SIMULATION, True)): cv.boolean,
+        vol.Optional(
+            CONF_CLEANUP_OFFLINE_SECONDS,
+            default=data.get(CONF_CLEANUP_OFFLINE_SECONDS, DEFAULT_CLEANUP_OFFLINE_SECONDS),
+        ): vol.All(vol.Coerce(int), vol.Range(min=1)),
+    }
 
 
 def _tracker_allowlist_text(data: dict[str, Any]) -> str:
@@ -188,6 +204,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_TRACKER_ALLOWLIST,
                         default=_tracker_allowlist_text(self.data_initial),
                     ): cv.string,
+                    **_cleanup_fields(self.data_initial),
                 },
                 extra=vol.ALLOW_EXTRA,
             ),
@@ -225,6 +242,7 @@ class OptionsFlow(config_entries.OptionsFlowWithConfigEntry):
                         TPLinkRouterCoordinator.request, router, router.get_status
                     )
                     user_input[CONF_CLIENT_CLASS] = router.__class__.__name__
+                    user_input = preserve_rediscovery(user_input, self.config_entry.data)
                     self.hass.config_entries.async_update_entry(self.config_entry, data=user_input)
                     return self.async_create_entry(title=user_input[CONF_HOST], data=user_input)
                 except AbortFlow:
@@ -281,6 +299,7 @@ class OptionsFlow(config_entries.OptionsFlowWithConfigEntry):
                     CONF_TRACKER_ALLOWLIST,
                     default=_tracker_allowlist_text(data),
                 ): cv.string,
+                **_cleanup_fields(data),
             },
             extra=vol.ALLOW_EXTRA
         )

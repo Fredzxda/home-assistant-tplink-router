@@ -1,5 +1,10 @@
 # Changelog
 
+## [UNRELEASED]
+
+### Added
+- Development preview: independent client cleanup options, configurable offline delay, mandatory effective simulation until qualification, per-entry rediscovery diagnostic switch and three cleanup diagnostic sensors. Live removal and rule 2 remain gated. Translations in all 15 locales.
+
 ## [2.55.0] - 2026-12-28
 
 ### Added

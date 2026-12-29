@@ -28,7 +28,11 @@
           "support_dhcp_reservations": "Incluir sensor de reservas DHCP y servicios de añadir/eliminar",
           "support_serving_cells": "Incluir sensores de LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Regla 1: limpiar clientes desconectados con direcciones MAC administradas localmente (solo Home Assistant)",
+          "cleanup_rule2": "Regla 2: conciliar con el inventario del router (bloqueada hasta su validación)",
+          "cleanup_simulation": "Modo de simulación solicitado (obligatorio hasta la validación)",
+          "cleanup_offline_seconds": "Tiempo sin conexión en segundos (86400 = 24 horas)"
         }
       }
     }
@@ -57,7 +61,11 @@
           "support_dhcp_reservations": "Incluir sensor de reservas DHCP y servicios de añadir/eliminar",
           "support_serving_cells": "Incluir sensores de LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
-          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address."
+          "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
+          "cleanup_rule1": "Regla 1: limpiar clientes desconectados con direcciones MAC administradas localmente (solo Home Assistant)",
+          "cleanup_rule2": "Regla 2: conciliar con el inventario del router (bloqueada hasta su validación)",
+          "cleanup_simulation": "Modo de simulación solicitado (obligatorio hasta la validación)",
+          "cleanup_offline_seconds": "Tiempo sin conexión en segundos (86400 = 24 horas)"
         }
       }
     }
@@ -409,6 +417,15 @@
             "name": "Wi-Fi QR"
           }
         }
+      },
+      "cleanup_cleaned_clients": {
+        "name": "Clientes limpiados"
+      },
+      "cleanup_excluded_clients": {
+        "name": "Clientes excluidos"
+      },
+      "cleanup_excluded_online_clients": {
+        "name": "Clientes excluidos actualmente conectados"
       }
     },
     "binary_sensor": {
@@ -488,6 +505,9 @@
       },
       "vpn_device": {
         "name": "Enrutamiento VPN {name}"
+      },
+      "cleanup_rediscovery_allowed": {
+        "name": "Permitir redetectar clientes eliminados"
       }
     },
     "button": {
