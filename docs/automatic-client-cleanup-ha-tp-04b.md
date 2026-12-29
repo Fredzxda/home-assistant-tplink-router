@@ -125,3 +125,24 @@ Local git blob hashes matched the prepared GitHub blobs:
 ### Resume — HA-TP-04b.2c
 
 Wire the coordinator consumer, per-entry Store and journal lifecycle; establish actual reference/customization checks (including renamed IDs), qualified active-client/protection coverage, and idempotent history persistence/recovery. Reconcile delayed HA registry persistence at startup before platform discovery. Provide uniform suppression on tracker/sensor/blocked-switch discovery and restoration, and reuse the existing debounced reload or equivalent safe in-memory eviction. Expose rule options, simulation, persistent global rediscovery switch and diagnostics. Keep destructive calls disabled until complete qualification. R2 remains blocked; no Tether investigation, deployment, release, version change, intentional CI dispatch or main change.
+
+
+## Upstream synchronization — v2.55.0 (2026-12-29)
+
+User requested upstream integration before HA-TP-04b.2c. Official release published 2026-12-28 13:12:38 UTC: https://github.com/AlexandrErohin/home-assistant-tplink-router/releases/tag/v2.55.0.
+
+- Original base: 4f81c39e2117af163682f85ea615c6d4b2dcf13a (2.54.0).
+- Fork head before merge: 7f946dc055f7c33858b1efc4229a3d5770ed9f80, including both recent BE800 incident/roadmap documentation commits.
+- New tagged upstream commit: f0fbdce9fe394d2e9bcc53d8e423756132cf1670.
+- Two-parent merge: de4b3b09204e6e16f8da7a542e19ce1c5a0dd1aa, tree e486f722a57c3d045ae816b73ce139c2c187116f. Recursive three-way tree comparison: 23 upstream paths, 18 fork paths, zero overlaps, 89 files in merged tree; all fork-specific blobs preserved byte-for-byte, all upstream changes match tag. No rebase or force-push. Main and installed HA untouched.
+- Integration 2.55.0, library 5.49.0. Align requirements_test.txt from 5.46.0 to 5.49.0 so subsequent tests exercise the production dependency. Keep other pins unchanged. Historical test results under previous baseline are not renewed by this merge.
+- Integration changes: LTE/NR cell identifiers, Basque translations, stable object IDs and upstream sensor/config-flow tests. No upstream change to coordinator, cleanup-specific modules, device tracker or access-control platform files. All 15 locale JSON objects parsed, same leaf-key sets as English, both new sensor names present in every locale. Include Basque when adding future configuration and diagnostics translations.
+- Library source comparison v5.48.0 to v5.49.0: TplinkBaseRouter.get_status, get_mesh_nodes, get_mesh_clients, get_ipv4_reservations, _load_ipv4_reservation_rows, get_blocked_devices and logout bodies unchanged; SG supports/request transport changed; Deco get_mesh_clients added and may skip a failed AP. New LED/VPN/DHCP-write handling, no qualified historical inventory source established. No change to R1 evidence qualification or R2 gate. Requalify transport/optional-source behavior on the new pin; do not treat successful partial mesh client lists as complete.
+
+### Verification performed before publication
+
+GitHub connector read/write, immutable tag and merge-parent checks, exact recursive tree union and locale validation passed. Local checkout attempt failed DNS (github.com); local Python 3.13.5, pytest 9.0.2; Home Assistant, tplinkrouterc6u and flake8 absent. Executed four upstream LTE/NR value tests in an isolated harness with exact helper source and the nine serving-cell configurations used by those tests, using SimpleNamespace in place of HA entity descriptions/config classes. Git hashes matched upstream-extracted slices: helpers ee1fab061300c1808648daa1ebf75b2a71eec03d, selected configs bcaff162818e4fd142069a9b3e42e6ee255a6ae1, test slice ffee82d079bc0af0f23fd2753041c3184bffb794. pytest: 4 passed in 0.10s; py_compile: PASS. This is not a full integration regression or a test of the 5.49.0 library. Previous cleanup tests not rerun this turn. No intentional CI dispatch, no deployment.
+
+### Resume
+
+HA-TP-04b.2c unchanged in scope, now on 2.55.0 / 5.49.0. Run the full local regression with the aligned dependency in the correct Python/HA environment before intentional CI qualification. Keep physical deletion gated and retain all previously agreed BE800 diagnostic roadmap items.
