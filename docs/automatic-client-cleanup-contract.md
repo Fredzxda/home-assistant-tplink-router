@@ -54,8 +54,12 @@ Added a registry adapter using the public HA device/entity registry API, and an 
 
 Upstream release v2.55.0 (published 2026-12-28) merged with both parents retained; no overlapping file changes against v2.54.0. All 18 fork-specific paths preserved, including the BE800 incident roadmap. Test dependency aligned to 5.49.0. Source comparison found no changes in TplinkBaseRouter.get_status, get_mesh_nodes, get_mesh_clients, get_ipv4_reservations or get_blocked_devices; SG transport/detection changed and Deco mesh client collection can skip failed nodes. These are source-level findings, not real-router qualification. R1 evidence/protection gates and R2 block remain unchanged. The new Basque locale brings the translation set to 15 locales. See the HA-TP-04b development record for verification and remaining tests.
 
+## HA-TP-04b.2c.1 — Runtime observation and storage wiring (implementation)
+
+The per-entry runtime is loaded before forwarding platforms. Completed polls feed it under the coordinator lock; invalidation clears its evaluation. Removal of a config entry removes its cleanup stores. The two rule flags default to off, simulation is forced, and all qualification flags default to false. No live deletion or suppression is connected yet. Startup detects pending journals and possible restored-exclusion conflicts and suspends cleanup, without replay or automatic recovery. The registry check is not yet a complete orphan-entity reconciliation. See the HA-TP-04b record for the isolated tests and limitations.
+
 ## Next step
-HA-TP-04b.2c: integrate the qualified reference/customization checks and removal transaction with the engine, entry storage lifecycle and coordinator. Reconcile pending receipts and already suppressed MACs against registries on startup, including registry persistence lag. Keep the live executor closed until all gates pass. Integrate platform suppression, independent options, simulation, persistent diagnostic rediscovery switch and three diagnostic sensors before any live removal. Keep R2 gated. Complete baseline regression comparison and full local regression tests before intentional CI qualification.
+HA-TP-04b.2c.2: complete qualification of reference/customization and source evidence, startup reconciliation including orphan entities and durable receipt recovery; connect deletion and uniform discovery suppression only behind the closed live gate. Expose independent options, simulation, persistent diagnostic rediscovery switch and three diagnostic sensors before any live removal. Keep R2 gated. Complete baseline regression comparison and full local regression tests before intentional CI qualification.
 
 
 ## Roadmap — Wi-Fi connection evidence and BE800 saturation diagnostics (planned, 2026-12-28)

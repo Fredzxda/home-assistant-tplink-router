@@ -43,6 +43,9 @@ from .coordinator import (
     supports_access_control,
     supports_led_control,
 )
+from .cleanup_runtime import create_cleanup_runtime
+from .cleanup_transaction import create_removal_transaction
+from .client_cleanup_store import create_cleanup_persistence
 from .device_tracker import MESH_ID_MARKER, async_prune_unlisted_clients, resolve_via_device_id
 from .utils import validate_ipv4_address, validate_mac_address, is_retryable_error
 from .wifi_password import async_remove_change_store, collect_wifi_passwords
@@ -350,6 +353,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         config_entry_id=entry.entry_id, **coordinator.device_info_kwargs
     )
 
+    # Load cleanup state before platform discovery. Cleanup failure must not stop routing data.
+    try:
+        coordinator.cleanup_runtime = await create_cleanup_runtime(
+            hass, entry, _LOGGER, max_gap_seconds=max(1, entry.data[CONF_SCAN_INTERVAL] * 2)
+        )
+    except Exception:
+        coordinator.cleanup_runtime = None
+        _LOGGER.warning("TP-Link cleanup initialization failed; cleanup suspended")
+
     # Platforms restore client entities from the registry, so the allowlist has to
     # run first or dropped entities would come back on this setup.
     async_prune_unlisted_clients(hass, entry, coordinator)
@@ -393,6 +405,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete what the entry stored on disk once it is removed."""
     await async_remove_change_store(hass, entry.entry_id)
+    await create_cleanup_persistence(hass, entry.entry_id).async_remove()
+    await create_removal_transaction(hass, entry.entry_id).async_remove()
 
 
 def _device_macs(device_entry: device_registry.DeviceEntry) -> set[str]:

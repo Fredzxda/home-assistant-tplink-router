@@ -319,6 +319,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
         self.support_dhcp_reservations = support_dhcp_reservations
 
         self.cleanup_poll = CleanupPollState()
+        self.cleanup_runtime = None
         self._scan_stopped_at: datetime | None = None
         self.removal_reload_unsub: CALLBACK_TYPE | None = None
         self._last_update_time: datetime | None = None
@@ -353,6 +354,9 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
         state = getattr(self, "cleanup_poll", None)
         if state is not None:
             state.invalidate()
+        runtime = getattr(self, "cleanup_runtime", None)
+        if runtime is not None:
+            runtime.invalidate()
 
     async def async_stop(self) -> None:
         """Stop scheduled polls and skip further router requests (unload/reload)."""
@@ -600,9 +604,12 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                     self._last_update_time = datetime.now()
                     if capture is not None:
                         if self._should_stop_polling() or self.scan_stopped_at is not None:
-                            cleanup_state.invalidate()
+                            self._invalidate_cleanup_poll()
                         else:
                             cleanup_state.finish(capture)
+                            runtime = getattr(self, "cleanup_runtime", None)
+                            if runtime is not None:
+                                await runtime.async_observe(cleanup_state)
                 return
             except asyncio.CancelledError:
                 self._invalidate_cleanup_poll()

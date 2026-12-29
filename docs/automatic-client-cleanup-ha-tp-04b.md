@@ -146,3 +146,17 @@ GitHub connector read/write, immutable tag and merge-parent checks, exact recurs
 ### Resume
 
 HA-TP-04b.2c unchanged in scope, now on 2.55.0 / 5.49.0. Run the full local regression with the aligned dependency in the correct Python/HA environment before intentional CI qualification. Keep physical deletion gated and retain all previously agreed BE800 diagnostic roadmap items.
+
+
+## HA-TP-04b.2c.1 — Runtime observation and storage wiring (2026-12-29)
+
+Parent: 91f8321a149c33e31b950151d432df8e899a1e03 (2.55.0 / 5.49.0).
+
+- Added cleanup_runtime.py, with per-entry engine loading, journal startup check, registry evidence callback and qualified observation consumption. Setup initializes it after registering the router device, before platform forwarding. Coordinator calls it under the polling lock after capture completion and invalidates it on continuity breaks. No extra router query. Config-entry removal now removes both cleanup stores, not merely the Wi-Fi password change store.
+- Conservative defaults: independent R1 and R2 flags false, simulation forced true, all runtime qualification flags false; no operational registry mutation call. Existing production behavior remains the intended default. Runtime reads internal data keys only; config UI and diagnostics not yet implemented.
+- Startup suspends cleanup for any pending journal, any detected restored excluded device, incomplete registry evidence in the presence of exclusions, or storage/observation errors. Does not replay intents or finalize receipts yet; complete orphan-entity reconciliation remains necessary. This stage does not suppress normal discovery. Persistence is checkpointed at 300 seconds, with immediate saves for changed exclusion/history; continuity threshold chosen as twice the configured scan interval (minimum one second). These choices are provisional until qualification.
+- Local git checkout failed DNS; Python 3.13.5, pytest 9.0.2. Exact runtime and test sources executed in a scratch namespace harness using minimal options/builder stubs and mocked engine, registry, persistence, transaction and polling boundaries. Ten tests passed in 0.16s; compileall and 120-character line length check passed for the new files. Verified GitHub blob hashes: runtime 37cbfae405b1b45adbb062b0efab7340bfe932fc; tests 2dd859f8f6438a5214af876a8c8b6ffce25d6283. This does not execute the real HA setup/coordinator hooks, actual registry, actual HA Store, library or prior full suite. No intentional CI dispatch, deployment, release or main change.
+
+### Resume — HA-TP-04b.2c.2
+
+Complete durable recovery, reference/customization/source qualification, common discovery filtering and safe in-memory eviction before connecting the mutation executor behind the live gate; expose config, rediscovery switch and three diagnostics. No live activation until real integration qualification. R2 remains blocked. Preserve the BE800 diagnostics roadmap.
