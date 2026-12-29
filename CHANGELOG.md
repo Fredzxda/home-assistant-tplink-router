@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.11: use entity IDs for Core person/group/scene reference lookups and retain raw registry UUID checks for automation/script lookups. Actual failed or unknown checks still veto removal.
+
 - Development build 2.55.0-dev.10: opt-in generalized R1 execution under the explicitly accepted observed-absence/static-reference policy; default closed, policy changes re-enable simulation and disable automatic execution, one device per poll, durable exclusion history independent of the former local trial. Semantic coverage is not qualified; R2 remains blocked.
 
 - Development build 2.55.0-dev.9: add a local, opt-in single-identity manual-only live field trial, using the existing journalled cleanup path and a hardware-MAC witness. General cleanup qualification remains closed.
