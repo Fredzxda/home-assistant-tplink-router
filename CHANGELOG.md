@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.12: serialize config entry listeners with local cleanup switch setters to avoid eager-listener reload races; retry temporarily missing protection sources and restore late reservation/blocked-client entities; process generalized cleanup candidates in serial batches with one confirmed notification, fresh revalidation per device and the existing observation-age limit. R2 remains blocked.
+
 - Development build 2.55.0-dev.11: use entity IDs for Core person/group/scene reference lookups and retain raw registry UUID checks for automation/script lookups. Actual failed or unknown checks still veto removal.
 
 - Development build 2.55.0-dev.10: opt-in generalized R1 execution under the explicitly accepted observed-absence/static-reference policy; default closed, policy changes re-enable simulation and disable automatic execution, one device per poll, durable exclusion history independent of the former local trial. Semantic coverage is not qualified; R2 remains blocked.

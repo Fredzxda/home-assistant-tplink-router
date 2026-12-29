@@ -45,7 +45,7 @@ from .coordinator import (
 )
 from .cleanup_runtime import create_cleanup_runtime
 from .cleanup_preferences import (
-    CONF_CLEANUP_AUTOMATIC, CONF_CLEANUP_REDISCOVERY, cleanup_switches_only_change,
+    async_cleanup_update_only, cleanup_entry_metadata,
 )
 from .cleanup_transaction import create_removal_transaction
 from .client_cleanup_store import create_cleanup_persistence
@@ -376,6 +376,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
     coordinator.cleanup_entry_data = dict(entry.data)
+    coordinator.cleanup_entry_metadata = cleanup_entry_metadata(entry)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     register_services(hass, coordinator)
@@ -506,13 +507,7 @@ async def async_remove_config_entry_device(
 
 async def async_reload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
     coordinator = hass.data.get(DOMAIN, {}).get(config_entry.entry_id)
-    runtime = getattr(coordinator, "cleanup_runtime", None)
-    previous = getattr(coordinator, "cleanup_entry_data", None)
-    if (runtime is not None and previous is not None
-            and cleanup_switches_only_change(previous, config_entry.data)
-            and runtime.engine.options.rediscovery_allowed is config_entry.data.get(CONF_CLEANUP_REDISCOVERY, True)
-            and runtime.automatic_enabled is config_entry.data.get(CONF_CLEANUP_AUTOMATIC, False)):
-        coordinator.cleanup_entry_data = dict(config_entry.data)
+    if coordinator is not None and await async_cleanup_update_only(coordinator, config_entry):
         return
     await hass.config_entries.async_reload(config_entry.entry_id)
 

@@ -164,16 +164,15 @@ def manual(c):
     return run(c.rt.async_manual_refresh(lambda: c.rt.async_observe(c.poll)))
 
 
-def test_general_manual_drains_multiple_clients_one_per_poll_and_preserves_history():
+def test_general_manual_drains_multiple_clients_in_one_cycle_and_preserves_history():
     c = run(setup())
     run(c.rt.async_observe(c.poll))
     c.rt.registry_remove.assert_not_called()
     assert c.rt.preview["generalized_cleanup"]["candidates"] == 2
-    assert manual(c).removed == 1
-    assert c.rt.preview["generalized_cleanup"]["candidates"] == 1
+    assert manual(c).removed == 2
+    assert c.rt.preview["generalized_cleanup"]["candidates"] == 0
     assert c.journal.data == {}
-    assert c.rt.is_discovery_excluded(A) and not c.rt.is_discovery_excluded(B)
-    assert manual(c).removed == 1
+    assert c.rt.is_discovery_excluded(A) and c.rt.is_discovery_excluded(B)
     assert c.rt.diagnostics.cleaned_clients == 2 and c.rt.diagnostics.excluded_clients == 2
     assert {x.mac for x in c.exists} == {ROUTER, HARDWARE, C}
     assert not c.rt.qualification.live
@@ -182,14 +181,18 @@ def test_general_manual_drains_multiple_clients_one_per_poll_and_preserves_histo
     assert manual(c).removed == 0
 
 
-def test_automatic_one_removal_per_poll_and_no_router_writes():
+def test_automatic_batch_notifies_once_and_no_router_writes():
     c = run(setup(automatic=True))
-    run(c.rt.async_observe(c.poll))
-    assert c.rt.registry_remove.call_count == 1
-    c.clock.return_value += 1
+    c.rt.notifier = Mock()
     run(c.rt.async_observe(c.poll))
     assert c.rt.registry_remove.call_count == 2
     assert c.rt.diagnostics.cleaned_clients == 2
+    c.rt.notifier.assert_called_once()
+    assert c.rt.notifier.call_args.args[0].removed == 2
+    c.clock.return_value += 1
+    run(c.rt.async_observe(c.poll))
+    assert c.rt.registry_remove.call_count == 2
+    c.rt.notifier.assert_called_once()
 
 
 @pytest.mark.parametrize("options,generalized,automatic", [
@@ -248,11 +251,11 @@ def test_reconnect_resets_interval_and_failed_source_breaks_continuity():
 @pytest.mark.parametrize("generalized", [False, True])
 def test_persisted_exclusion_survives_reload_without_local_trial_and_only_releases_on_positive_online(generalized):
     c = run(setup())
-    assert manual(c).removed == 1
+    assert manual(c).removed == 2
     clients = tuple(c.exists)
     opts = replace(OPTIONS, rule1=False, simulation=True, rediscovery_allowed=False)
     after = run(setup(options=opts, generalized=generalized, store=c.store, journal=c.journal, clients=clients))
-    assert after.rt.diagnostics.cleaned_clients == 1 and after.rt.is_discovery_excluded(A)
+    assert after.rt.diagnostics.cleaned_clients == 2 and after.rt.is_discovery_excluded(A)
     after.poll.evidence.return_value = replace(SOURCE, online=SOURCE.online + (A,))
     run(after.rt.async_observe(after.poll))
     assert after.rt.is_discovery_excluded(A)
@@ -263,7 +266,7 @@ def test_persisted_exclusion_survives_reload_without_local_trial_and_only_releas
     after.poll.evidence.return_value = replace(SOURCE, online=SOURCE.online + (A,))
     run(after.rt.async_observe(after.poll))
     assert not after.rt.is_discovery_excluded(A)
-    assert after.store.data["suppressed"] == [] and after.store.data["cleaned"] == [A]
+    assert after.store.data["suppressed"] == [B] and after.store.data["cleaned"] == [A, B]
     after.rt.registry_remove.assert_not_called()
 
 
@@ -275,3 +278,51 @@ def test_positive_only_never_proposes_a_removal_even_if_rule1_is_enabled():
     engine.observe(evidence.observation, now=0)
     assert not engine.observe(evidence.observation, now=11).decisions
     assert engine.is_suppressed(A)
+
+
+def test_second_candidate_reconnect_stops_batch_and_preserves_first_receipt():
+    from custom_components.tplink_router.cleanup_feedback import format_report
+
+    c = run(setup())
+    c.rt.refresh_evidence.side_effect = [SOURCE, replace(SOURCE, online=SOURCE.online + (B,))]
+    report = manual(c)
+    assert report.removed == 1 and report.status == "removal_vetoed"
+    assert c.rt.registry_remove.call_count == 1
+    assert c.rt.diagnostics.cleaned_clients == 1 and c.rt.is_discovery_excluded(A)
+    assert {x.mac for x in c.exists} == {ROUTER, HARDWARE, B, C}
+    assert c.journal.data == {}
+    _, body = format_report(report)
+    assert "1 device(s) removed" in body and "could not be completed" in body
+
+
+def test_second_candidate_transaction_failure_keeps_first_confirmed_count_and_holds_target():
+    c = run(setup())
+    original = c.rt.registry_remove.side_effect
+
+    def remove(plan):
+        if plan.mac == B:
+            raise OSError("second removal failed")
+        original(plan)
+
+    c.rt.registry_remove.side_effect = remove
+    report = manual(c)
+    assert report.removed == 1 and report.status == "observation_or_storage_error"
+    assert c.rt.diagnostics.cleaned_clients == 1
+    assert c.rt.is_discovery_excluded(A) and c.rt.is_discovery_held(B)
+    assert c.journal.data["phase"] == "intent"
+    assert c.journal.data["plan"]["mac"] == B
+    assert c.rt.manual_cleanup_blocked
+
+
+def test_batch_age_limit_stops_before_next_transaction():
+    c = run(setup())
+
+    def elapsed(plan):
+        c.clock.return_value = 32
+
+    c.rt.after_removal.side_effect = elapsed
+    report = manual(c)
+    assert report.removed == 1 and report.status == "removal_committed"
+    assert c.rt.refresh_evidence.await_count == 1
+    assert c.rt.registry_remove.call_count == 1
+    assert c.journal.data == {}

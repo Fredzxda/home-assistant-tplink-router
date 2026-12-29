@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from time import monotonic
 
 from .cleanup_observation import build_observation
+from .cleanup_cycle import run_removal_batch
 from .cleanup_rollout import RAW_PROTECTIONS, rollout_evidence
 from .cleanup_removal import prepare_removal
 from .cleanup_preview import FieldSimulation, setup_router_mac, summarize_capture, summarize_registry_comparison
@@ -80,6 +81,7 @@ class CleanupRuntime:
         self._manual_report = None
         self.notifier = notifier
         self._last_anomaly = None
+        self._removed_this_cycle = 0
         self.preview = None
 
     @property
@@ -263,18 +265,23 @@ class CleanupRuntime:
     def _plan_allowed(self, plan):
         return plan is not None and (self.field_trial is None or self.field_trial.matches(plan))
 
-    async def _remove_one(self, poll, source, before, result, observed_at):
-        """One candidate per normal poll; fresh session after the durable intent."""
+    async def _remove_candidates(self, poll, source, before, result, observed_at):
+        """Reuse the original age limit; serialize individual journalled transactions."""
+        def can_continue():
+            return (self._live_ready(poll)
+                    and 0 <= self.clock() - observed_at <= self.engine.max_gap_seconds)
+
+        async def attempt(decision):
+            return await self._remove_candidate(poll, source, before, decision, observed_at)
+
+        await run_removal_batch(result.decisions, attempt, can_continue, multiple=self.generalized)
+
+    async def _remove_candidate(self, poll, source, before, decision, observed_at):
         if not self._live_ready(poll):
-            return
-        for decision in result.decisions:
-            if not decision.live_candidate:
-                continue
-            plan = prepare_removal(decision, self.engine, before, before, entry_id=self.entry_id)
-            if self._plan_allowed(plan):
-                break
-        else:
-            return
+            return False
+        plan = prepare_removal(decision, self.engine, before, before, entry_id=self.entry_id)
+        if not self._plan_allowed(plan):
+            return None
 
         current = source
         started = observed_at
@@ -327,16 +334,17 @@ class CleanupRuntime:
             self._inflight_mac = None
             self.invalidate()
             self.status = "removal_vetoed"
-            return
+            return False
         if outcome != "removed_pending_commit":
             self._block("pending_removal_review")
-            return
+            return False
         outcome = await self.transaction.async_finish(
             absent=self.receipt_absent, persist_confirmed=self._persist_receipt,
         )
         if outcome != "committed":
             self._block("pending_removal_review")
-            return
+            return False
+        self._removed_this_cycle += 1
         # A failed cache eviction must keep the hold; Core may still be removing entities.
         self._retiring[plan.mac] = None
         self.after_removal(plan)
@@ -349,6 +357,7 @@ class CleanupRuntime:
         if self.generalized and self.preview is not None:
             details = self.preview["generalized_cleanup"]
             details["candidates"] = max(0, details["candidates"] - 1)
+        return True
 
     def report(self):
         preview = self.preview or {}
@@ -357,7 +366,7 @@ class CleanupRuntime:
             candidates = sum(decision.candidate for decision in self.evaluation.decisions)
         return CleanupReport(
             self.engine.options.simulation, self.status, candidates,
-            int(self.status == "removal_committed"), preview.get("reported_online"),
+            self._removed_this_cycle, preview.get("reported_online"),
             preview.get("reported_inactive"), preview.get("reported_local_mac_inactive"),
             (preview.get("indicative_simulation") or {}).get("candidates"),
             (preview.get("indicative_simulation") or {}).get("waiting"),
@@ -372,12 +381,15 @@ class CleanupRuntime:
 
     async def async_observe(self, poll):
         """Capture the result of this poll, not a later scheduled observation."""
+        self._removed_this_cycle = 0
         await self._async_observe(poll)
         if self.manual_request_active:
             self._manual_report = self.report()
         elif self.automatic_enabled and self.engine.options.rule1:
-            if self.status == "removal_committed":
+            if self._removed_this_cycle:
                 self.notify_report(self.report())
+                if self._blocked:
+                    self._last_anomaly = self.status
             elif self._blocked and self._last_anomaly != self.status:
                 self._last_anomaly = self.status
                 self.notify_report(self.report())
@@ -449,7 +461,7 @@ class CleanupRuntime:
             self.evaluation = result
             if self.generalized:
                 self.preview = summarize_capture(source)
-                self.preview["generalized_cleanup"] = {"status": result.status, "one_per_poll": True}
+                self.preview["generalized_cleanup"] = {"status": result.status, "batch": True}
                 if result.status == "ok":
                     decisions = result.decisions
                     self.preview["generalized_cleanup"].update(
@@ -488,7 +500,7 @@ class CleanupRuntime:
                     and (self.field_trial.mac in evidence.observation.online
                          or self.field_trial.witness_mac in source.online)
                 ))
-                await self._remove_one(poll, source, evidence, result, now)
+                await self._remove_candidates(poll, source, evidence, result, now)
         except Exception:
             self._block("observation_or_storage_error")
 

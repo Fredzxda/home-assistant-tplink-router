@@ -6,7 +6,7 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN, CONF_SUPPORT_TRACKER
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -346,8 +346,20 @@ async def async_setup_entry(
             switches.append(TPLinkRouterAccessControlSwitch(coordinator, switch))
 
     # Blocked switches join client devices that the tracker platform owns.
-    if coordinator.blocked_devices is not None and entry.data.get(CONF_SUPPORT_TRACKER, True):
-        access_control.setup_blocked_device_entities(hass, coordinator, entry, async_add_entities)
+    if entry.data.get(CONF_SUPPORT_TRACKER, True):
+        if coordinator.blocked_devices is not None:
+            access_control.setup_blocked_device_entities(hass, coordinator, entry, async_add_entities)
+        else:
+            blocked_added = False
+
+            @callback
+            def blocked_recovered():
+                nonlocal blocked_added
+                if not blocked_added and coordinator.blocked_devices is not None:
+                    blocked_added = True
+                    access_control.setup_blocked_device_entities(hass, coordinator, entry, async_add_entities)
+
+            entry.async_on_unload(coordinator.async_add_listener(blocked_recovered))
 
     async_add_entities(switches, False)
 

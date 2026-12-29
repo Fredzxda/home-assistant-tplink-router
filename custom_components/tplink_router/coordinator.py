@@ -39,6 +39,7 @@ from .const import (
 )
 from .utils import safe_call, is_retryable_error
 from .cleanup_observation import PollCapture
+from .cleanup_cycle import ProtectionRecovery
 from .cleanup_poll import CleanupPollState
 from .cleanup_platforms import CleanupPlatformCaches
 from .cleanup_refresh import capture_removal_evidence
@@ -167,6 +168,8 @@ def collect_status(
         poll_access_control_status: bool = True,
         repeater_status: RepeaterStatus | None = None,
         cleanup_capture: PollCapture | None = None,
+        protection_recovery: ProtectionRecovery | None = None,
+        support_dhcp_reservations: bool = True,
 ) -> tuple[Status, LTEStatus | None, list[ServingCell] | None, VPNStatus | None,
            VpnClientStatus | None, list[PortStatus | RouterPortStatus] | None, list[SMS] | None,
            list[IPv4Reservation] | None, list[MeshNode] | None, list[MeshApClients] | None, bool | None,
@@ -186,7 +189,11 @@ def collect_status(
         vpn_client_status = router.get_vpn_client_status()
     if port_status is not None:
         port_status = router.get_port_status()
-    if mesh_nodes is not None:
+    if protection_recovery is not None:
+        mesh_nodes = protection_recovery.read(
+            "mesh", router, "get_mesh_nodes", mesh_nodes, logger, cleanup_capture,
+        )
+    elif mesh_nodes is not None:
         mesh_nodes = collect_mesh_nodes(router, logger, cleanup_capture)
     # Independent of mesh_nodes: tplinkrouterc6u 5.44+ no longer fills ap_name/signal
     # in get_status(); merge from get_mesh_clients when the user opted in at setup.
@@ -195,11 +202,16 @@ def collect_status(
         enrich_status_with_mesh_clients(status, mesh_ap_list)
     if hasattr(router, "get_sms") and lte_status is not None:
         sms_list = safe_call(router.get_sms, logger, "fetch SMS")
-    if reservations is not None:
+    if protection_recovery is not None:
+        reservations = protection_recovery.read(
+            "reservations", router, "get_ipv4_reservations", reservations, logger, cleanup_capture,
+            enabled=support_dhcp_reservations,
+        )
+    elif reservations is not None:
         getter = router.get_ipv4_reservations
         if cleanup_capture is not None:
             getter = partial(cleanup_capture.read, "reservations", getter)
-        reservations = safe_call(getter, logger, "fetch IPv4 reservations")
+        reservations = safe_call(getter, logger, "fetch IPv4 reservations", default=reservations)
     if led_status is not None:
         led_status = safe_call(
             router.led_status, logger, "fetch LED status", level=logging.DEBUG
@@ -212,7 +224,12 @@ def collect_status(
         access_control = safe_call(
             router.get_access_control, logger, "fetch Access Control status", default=access_control
         )
-    if blocked_devices is not None:
+    if protection_recovery is not None:
+        blocked_devices = protection_recovery.read(
+            "blocked", router, "get_blocked_devices", blocked_devices, logger, cleanup_capture,
+            enabled=supports_access_control(router),
+        )
+    elif blocked_devices is not None:
         getter = router.get_blocked_devices
         if cleanup_capture is not None:
             getter = partial(cleanup_capture.read, "blocked", getter)
@@ -321,6 +338,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
         self.support_dhcp_reservations = support_dhcp_reservations
 
         self.cleanup_poll = CleanupPollState()
+        self.cleanup_protection_recovery = ProtectionRecovery()
         self.cleanup_platform_caches = CleanupPlatformCaches()
         self.cleanup_runtime = None
         self._scan_stopped_at: datetime | None = None
@@ -529,6 +547,12 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                     self._wifi_password_poll_count % WIFI_PASSWORD_POLL_EVERY == 1
                 )
 
+            runtime = getattr(self, "cleanup_runtime", None)
+            recovery = getattr(self, "cleanup_protection_recovery", None)
+            if (runtime is None or recovery is None
+                    or not (runtime.engine.options.rule1 or runtime.diagnostics.excluded_clients)):
+                recovery = None
+
             def collect():
                 collected = collect_status(
                     self.router,
@@ -547,6 +571,8 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                     poll_access_control_status=poll_ac_status,
                     repeater_status=self.repeater_status,
                     cleanup_capture=capture,
+                    protection_recovery=recovery,
+                    support_dhcp_reservations=getattr(self, "support_dhcp_reservations", True),
                 )
                 if poll_wifi_passwords:
                     # Tests construct coordinators without calling __init__.

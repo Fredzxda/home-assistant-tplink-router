@@ -45,8 +45,10 @@ def format_report(report, messages=None):
     elif report.simulation:
         body = (render("simulation", count=report.candidates) if report.candidates is not None
                 else render("simulation_unknown"))
-    elif report.status == "removal_committed":
+    elif report.removed > 0 or report.status == "removal_committed":
         body = render("removed", count=report.removed)
+        if report.status != "removal_committed":
+            body += "\n\n" + render("incomplete", status=report.status)
     elif report.status in {"ok", "removal_vetoed"}:
         body = render("no_removal")
     else:

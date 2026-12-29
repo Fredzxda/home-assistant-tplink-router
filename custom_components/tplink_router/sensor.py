@@ -915,7 +915,8 @@ async def async_setup_entry(
         for sensor in VPN_SERVER_SENSOR_TYPES:
             sensors.append(TPLinkRouterSensor(coordinator, sensor))
 
-    if coordinator.reservations is not None:
+    reservations_added = coordinator.reservations is not None
+    if reservations_added:
         sensors.append(TPLinkRouterReservationsSensor(coordinator))
 
     if getattr(coordinator, "cleanup_runtime", None) is not None:
@@ -933,7 +934,10 @@ async def async_setup_entry(
 
     @callback
     def coordinator_updated():
-        nonlocal wifi_summary_added
+        nonlocal wifi_summary_added, reservations_added
+        if not reservations_added and coordinator.reservations is not None:
+            reservations_added = True
+            async_add_entities([TPLinkRouterReservationsSensor(coordinator)])
         update_port_items(
             coordinator,
             async_add_entities,
