@@ -5,7 +5,7 @@ from time import monotonic
 
 from .cleanup_observation import build_observation
 from .cleanup_removal import prepare_removal
-from .cleanup_preview import summarize_capture
+from .cleanup_preview import setup_router_mac, summarize_capture, summarize_registry_comparison
 from .cleanup_manual import CleanupRequestError
 from .cleanup_feedback import CleanupReport, create_cleanup_notifier
 from .client_cleanup import CleanupDiagnostics, CleanupOptions
@@ -38,7 +38,7 @@ class CleanupRuntime:
                  *, qualification=CleanupQualification(), clock=monotonic,
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
                  registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None,
-                 field_preview=False, automatic_enabled=False, notifier=None):
+                 field_preview=False, automatic_enabled=False, notifier=None, preview_registry=None):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -67,6 +67,7 @@ class CleanupRuntime:
         self._diagnostic_listeners = []
         self.requested_simulation = True
         self.field_preview = field_preview
+        self.preview_registry = preview_registry
         self.automatic_enabled = automatic_enabled
         self._manual_task = None
         self._manual_report = None
@@ -342,6 +343,14 @@ class CleanupRuntime:
                     qualified=True, qualified_protections=frozenset({"mesh", "reservations", "blocked"})
                 )
                 self.preview = summarize_capture(raw)
+                if self.preview_registry is not None:
+                    comparison = {"status": "unavailable"}
+                    if raw.status_reliable is True:
+                        try:
+                            comparison = summarize_registry_comparison(raw, self.preview_registry(), self.entry_id)
+                        except Exception:
+                            self.logger.warning("TP-Link registry comparison unavailable")
+                    self.preview["registry_comparison"] = comparison
                 self.status = "unqualified_observation"
                 return
             source = poll.evidence(
@@ -403,6 +412,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
     registry = create_registry_deletion(hass)
     keys = _wifi_sensor_keys()
     references = create_reference_reader(hass)
+    router_mac = setup_router_mac(coordinator, registry.devices, entry.entry_id)
 
     def exclusions_clear(macs):
         entries = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
@@ -420,7 +430,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
 
     runtime = CleanupRuntime(
         engine, persistence, transaction,
-        lambda: registry.read_evidence(entry.entry_id, entry.unique_id, keys, references=references),
+        lambda: registry.read_evidence(entry.entry_id, router_mac, keys, references=references),
         entry.entry_id, logger, exclusions_clear=exclusions_clear, receipt_absent=receipt_absent,
         refresh_evidence=coordinator._async_cleanup_refresh if coordinator is not None else None,
         registry_remove=registry.remove, lifecycle_ok=lifecycle_ok,
@@ -428,6 +438,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         if coordinator is not None else None, platform_absent=platform_absent, field_preview=True,
         automatic_enabled=entry.data.get(CONF_CLEANUP_AUTOMATIC, False),
         notifier=await create_cleanup_notifier(hass, entry.entry_id, logger),
+        preview_registry=lambda: registry.read_evidence(entry.entry_id, router_mac, keys),
     )
     runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()

@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.5: compare observed client MACs with HA registry identities in read-only diagnostics; fix router identity binding for legacy config entries without unique_id. Missing clients are not automatically considered offline.
+
 - Development build 2.55.0-dev.4: localized native cleanup notifications, remove unavailable inventory-reconciliation option from the UI, simplify cleanup and simulation labels. Effective simulation and live gates unchanged.
 
 - Development build 2.55.0-dev.3: persistent automatic cleanup diagnostic switch (off by default), task-scoped manual execution independent of automatic mode; existing gates retained.

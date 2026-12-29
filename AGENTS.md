@@ -61,3 +61,5 @@ Platforms: `device_tracker`, `sensor`, `binary_sensor`, `switch`, `button`. `sup
 ## Git
 
 `main` is the default branch. Do not commit unless asked.
+
+For user-authorized development deployments, provide a complete self-contained SSH script in the conversation, pinned to an immutable Git commit, checking installed and target versions and dependencies before replacement. Use temporary staging and remove it at exit; do not create persistent local version copies. Rollback uses Git commits. Do not remove existing backup directories without explicit approval. Do not restart the NAS or HA VM for an integration update; only Core when authorized. Report UTC progress and explicit failure/return status.
