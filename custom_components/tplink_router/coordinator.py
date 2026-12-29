@@ -40,6 +40,7 @@ from .const import (
 from .utils import safe_call, is_retryable_error
 from .cleanup_observation import PollCapture
 from .cleanup_poll import CleanupPollState
+from .cleanup_refresh import capture_removal_evidence
 from .wifi_password import (
     WIFI_PASSWORD_POLL_EVERY,
     collect_wifi_passwords,
@@ -386,6 +387,14 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
                 # Keep normal status behavior, but discard cleanup evidence.
                 if logout_failed is not None:
                     logout_failed()
+
+    async def _async_cleanup_refresh(self):
+        """Strict read-only session while the current poll owns the router lock."""
+        if not self._lock.locked() or self._should_stop_polling() or self.scan_stopped_at is not None:
+            raise RuntimeError("Cleanup refresh outside active polling")
+        return await self.hass.async_add_executor_job(
+            capture_removal_evidence, self.router, TPLinkRouterCoordinator.request
+        )
 
     async def _run_router_request(self, callback: Callable) -> Any:
         async with self._lock:

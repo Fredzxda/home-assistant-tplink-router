@@ -1,4 +1,4 @@
-"""Journalled registry removal; not connected to the coordinator yet."""
+"""Journalled registry removal with optional post-intent evidence refresh."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -65,6 +65,7 @@ class RemovalTransaction:
         self, plan: RemovalPlan, *, live_qualified: bool = False,
         revalidate: Callable[[], RemovalPlan | None],
         remove: Callable[[RemovalPlan], None], absent: Callable[[RemovalPlan], bool],
+        refresh: Callable[[], Awaitable[bool]] | None = None,
     ) -> str:
         """No await between final revalidation, registry mutation and absence check."""
         if live_qualified is not True:
@@ -75,6 +76,9 @@ class RemovalTransaction:
         if revalidate() != plan:
             return "vetoed"
         await self.journal.async_save(intent.dump())
+        if refresh is not None and await refresh() is not True:
+            await self.journal.async_save({})
+            return "vetoed"
         if revalidate() != plan:
             await self.journal.async_save({})
             return "vetoed"

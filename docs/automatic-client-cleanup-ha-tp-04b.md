@@ -199,3 +199,37 @@ The three actual HA platform hook modules, Core helper calls, real Store and act
 ### Resume — HA-TP-04b.2c.3
 
 Connect the removal executor behind a closed qualification gate. Its final router evidence must be genuinely refreshed after journal intent persistence, not just reused from an earlier poll; registry checks and mutation must be serialized with lifecycle. Resolve startup conflict/malformed-protection handling and the in-memory eviction/reload behavior before enabling exclusion filtering. Qualify source completeness, references/customizations, then expose independent options, switch and diagnostics in all 15 locales. Preserve BE800 observational roadmap. No Tether investigation. 
+
+
+## HA-TP-04b.2c.3 — Closed-gate removal consumer (2026-12-29)
+
+Parent: e10f3be5aef15e6ea8b5578ca340df2100a4afdb. Baseline 2.55.0 / 5.49.0.
+
+- Runtime now connects a live R1 decision to prepare_removal, the existing RemovalTransaction, the real registry removal callback, absence check, confirmed history persistence and existing debounced reload callback. A new CleanupQualification.live flag defaults false. Live execution requires rule 1, non-simulation, explicit live/status/discovery and all three protection-source qualifications, valid lifecycle and unchanged continuity. Factory still forces simulation and leaves all qualification flags false; positive reference reader/customization checks also remain conservative. No live operation is enabled.
+- Transaction supports an asynchronous post-intent refresh before its final synchronous revalidation/mutation. Runtime always supplies that refresh. Strict read-only refresh uses an independent authorized session under the existing coordinator polling lock, reads mesh/reservations/blocked and finally activity status, uses no cached values, rejects failed read/logout, and does not publish to platform listeners. No additional read in normal polling or simulation. No router writes. Optional-source semantic qualification, especially library-internal fallback, is still required. It does not establish an atomic snapshot of router state.
+- Recheck current registry identities and protections after the last await, reject changes in references/entities, reconnect, failed/partial observation, changed qualification, pause/unload, invalid continuity or a refresh window beyond the engine's maximum gap. Journal intent precedes extra session. Confirmed receipt is committed to persistent exclusions before journal clear and scheduling reload. Candidate gets a temporary in-memory hold while the transaction runs; release when no mutation has begun, retain if partial mutation/persistence error is possible. Unresolved intent on restart is not replayed.
+- Provisional limit: at most one candidate per normal poll, one additional read-only session per attempt (three protection reads and one status read, plus login/logout; library methods may make multiple HTTP calls). Reuse existing reload debounce only after committed removal; no reload when a veto or failure occurs. **Throughput gate:** existing engine intentionally restarts all offline intervals on reload. With a 24h threshold this approach could remove only one client per interval if the reload occurs before the next poll. Must resolve using a bounded batch or safe in-memory eviction without resetting unrelated evidence; do not enable live as written. Startup conflict/malformed-protection behavior from .2c.2 also remains unresolved. Actual platform in-memory eviction, lock/unload races and registry persistence lag still require end-to-end tests.
+
+### Actual local verification
+
+Direct git ls-remote failed DNS for github.com. GitHub connector read/write available. Reused the prior scratch namespace workspace; restored the complete real cleanup_observation.py and cleanup_removal.py from the pinned parent and checked their Git hashes (e6fb73516e9fbeef14100b22eccbc2853db1e341, 6fb325270e7524b2fd0872ddfe52a53cba123c16). Verified parent runtime, transaction, engine and discovery hashes before edits. Python 3.13.5, pytest 9.0.2. Re-ran the 36 previous runtime/recovery tests plus 24 new cases with actual engine, observation builder, preflight, journal and runtime modules; simulated HA registry, router session, persistence and callbacks. No actual HA or library installed/tested.
+
+```text
+python -m pytest -q -p no:cacheprovider
+60 passed in 0.46s
+python -m compileall -q custom_components tests
+PASS (scratch workspace)
+120-character line length check: PASS (scratch workspace)
+```
+
+New cases cover intent/refresh/removal/persistence/reload ordering, closed live/simulation/source gates, reconnect and changed registry/qualification, timeout, pause, failure/cancellation, incomplete evidence, failed intent/receipt storage and partial mutation, strict session read order and logout failure. Git blob hashes of the four locally tested changed/new files matched prepared GitHub objects:
+- cleanup_runtime.py: e6c635330a9fa7e45c85779f30a8ab1eb799df3f
+- cleanup_transaction.py: 4a381d40ed60faf63c753e5c6d6aefc8e0d0cc04
+- cleanup_refresh.py: 71b3c9b45305730280d4165c7a8ff42196ce6082
+- test_cleanup_execution.py: 637fe049604bb8030ebb178f0c4a1a55eb0be04e
+
+Actual HA setup/coordinator hooks are source-reviewed, not executed here. Full regression and flake8 remain pending. No intentional CI dispatch, production changes, version bump, release or main change. R2 remains blocked; no Tether investigation.
+
+### Resume — HA-TP-04b.2c.4
+
+Resolve throughput/reload resetting unrelated timers, exclusion handling on unresolved startup, malformed protection, in-memory lifecycle and full HA source/reference qualification before live activation. Wire independent options, simulation, rediscovery switch and three diagnostics (15 locales). Preserve BE800 diagnostics roadmap.

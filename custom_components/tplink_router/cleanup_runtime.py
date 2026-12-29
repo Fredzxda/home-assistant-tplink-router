@@ -1,8 +1,9 @@
 """Per-entry cleanup lifecycle; observation only until deletion is qualified."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import monotonic
 
 from .cleanup_observation import build_observation
+from .cleanup_removal import prepare_removal
 from .client_cleanup import CleanupOptions
 from .cleanup_discovery import registry_exclusions_clear
 from .mac_identity import canonical_mac
@@ -14,18 +15,20 @@ class CleanupQualification:
     online_coverage: bool = False
     protections: frozenset[str] = frozenset()
     discovery: bool = False
+    live: bool = False
 
 
 class CleanupRuntime:
     """Consume polls under the coordinator lock, before platform listeners.
 
-    This step never invokes registry mutation or replays ambiguous intents.
+    Live execution requires explicit qualification; ambiguous intents are never replayed.
     Normal router polling remains independent of cleanup storage failures.
     """
 
     def __init__(self, engine, persistence, transaction, read_registry, entry_id, logger,
                  *, qualification=CleanupQualification(), clock=monotonic,
-                 exclusions_clear=None, receipt_absent=None):
+                 exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
+                 registry_remove=None, lifecycle_ok=None, after_removal=None):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -36,6 +39,11 @@ class CleanupRuntime:
         self.clock = clock
         self.exclusions_clear = exclusions_clear
         self.receipt_absent = receipt_absent
+        self.refresh_evidence = refresh_evidence
+        self.registry_remove = registry_remove
+        self.lifecycle_ok = lifecycle_ok
+        self.after_removal = after_removal
+        self._inflight_mac = None
         self.status = "initializing"
         self.evaluation = None
         self._blocked = False
@@ -49,11 +57,12 @@ class CleanupRuntime:
         return snapshot["suppressed"], snapshot["cleaned"]
 
     def is_discovery_excluded(self, mac):
-        """Use durable state only; discovery qualification is independent of R1/R2."""
+        """Use durable exclusions plus the in-flight transaction hold."""
         if not self._discovery_ready or self.qualification.discovery is not True:
             return False
         try:
-            return canonical_mac(mac) in self._saved_exclusions[0]
+            identity = canonical_mac(mac)
+            return identity == self._inflight_mac or identity in self._saved_exclusions[0]
         except ValueError:
             return False
 
@@ -105,6 +114,95 @@ class CleanupRuntime:
         except Exception:
             self._block("startup_evidence_error")
 
+    def _live_ready(self, poll):
+        options = self.engine.options
+        qualification = self.qualification
+        return (
+            not self._blocked and self._discovery_ready and self._generation == poll.continuity
+            and options.rule1 is True and options.simulation is False
+            and qualification.live is True and qualification.discovery is True
+            and qualification.status is True
+            and {"mesh", "reservations", "blocked"} <= qualification.protections
+            and all(callable(callback) for callback in (
+                self.refresh_evidence, self.registry_remove, self.receipt_absent,
+                self.lifecycle_ok, self.after_removal,
+            )) and self.lifecycle_ok() is True
+        )
+
+    async def _remove_one(self, poll, source, before, result, observed_at):
+        """One candidate per normal poll; fresh session after the durable intent."""
+        if not self._live_ready(poll):
+            return
+        for decision in result.decisions:
+            if not decision.live_candidate:
+                continue
+            plan = prepare_removal(decision, self.engine, before, before, entry_id=self.entry_id)
+            if plan is not None:
+                break
+        else:
+            return
+
+        current = source
+        started = observed_at
+        qualification = self.qualification
+
+        def still_valid():
+            return (self._live_ready(poll) and self.qualification == qualification
+                    and 0 <= self.clock() - started <= self.engine.max_gap_seconds)
+
+        def revalidate():
+            if not still_valid():
+                return None
+            fresh = build_observation(current, self.read_registry(), entry_id=self.entry_id)
+            return prepare_removal(decision, self.engine, before, fresh, entry_id=self.entry_id)
+
+        async def refresh():
+            nonlocal current
+            if not still_valid():
+                return False
+            try:
+                fresh = await self.refresh_evidence()
+                current = replace(fresh, online_coverage_qualified=self.qualification.online_coverage is True)
+            except Exception:
+                return False
+            return current.status_reliable is True and still_valid()
+
+        mutation_started = False
+
+        def remove(target):
+            nonlocal mutation_started
+            mutation_started = True
+            self.registry_remove(target)
+
+        self._inflight_mac = plan.mac
+        try:
+            outcome = await self.transaction.execute(
+                plan, live_qualified=True, revalidate=revalidate, refresh=refresh,
+                remove=remove, absent=self.receipt_absent,
+            )
+        finally:
+            if not mutation_started:
+                self._inflight_mac = None
+        if outcome == "vetoed":
+            self._inflight_mac = None
+            self.invalidate()
+            self.status = "removal_vetoed"
+            return
+        if outcome != "removed_pending_commit":
+            self._block("pending_removal_review")
+            return
+        outcome = await self.transaction.async_finish(
+            absent=self.receipt_absent, persist_confirmed=self._persist_receipt,
+        )
+        if outcome != "committed":
+            self._block("pending_removal_review")
+            return
+        self._inflight_mac = None
+        self.evaluation = None
+        self.status = "removal_committed"
+        if self.lifecycle_ok() is True:
+            self.after_removal()
+
     async def async_observe(self, poll):
         """Called exactly once per completed poll, not by entity listeners."""
         if self._blocked:
@@ -138,6 +236,8 @@ class CleanupRuntime:
                 self._saved_exclusions = exclusions
             if self._generation != poll.continuity:
                 self.invalidate()
+            else:
+                await self._remove_one(poll, source, evidence, result, now)
         except Exception:
             self._block("observation_or_storage_error")
 
@@ -153,7 +253,7 @@ def cleanup_options(data):
     )
 
 
-async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds):
+async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordinator=None, after_removal=None):
     from homeassistant.helpers import entity_registry as er
 
     from .cleanup_references import create_reference_reader
@@ -176,10 +276,16 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds):
     def receipt_absent(plan):
         return registry.absent(plan) and exclusions_clear((plan.mac,))
 
+    def lifecycle_ok():
+        return (coordinator is not None and coordinator._lock.locked()
+                and not coordinator._should_stop_polling() and coordinator.scan_stopped_at is None)
+
     runtime = CleanupRuntime(
         engine, persistence, transaction,
         lambda: registry.read_evidence(entry.entry_id, entry.unique_id, keys, references=references),
         entry.entry_id, logger, exclusions_clear=exclusions_clear, receipt_absent=receipt_absent,
+        refresh_evidence=coordinator._async_cleanup_refresh if coordinator is not None else None,
+        registry_remove=registry.remove, lifecycle_ok=lifecycle_ok, after_removal=after_removal,
     )
     await runtime.async_start()
     return runtime
