@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.10: opt-in generalized R1 execution under the explicitly accepted observed-absence/static-reference policy; default closed, policy changes re-enable simulation and disable automatic execution, one device per poll, durable exclusion history independent of the former local trial. Semantic coverage is not qualified; R2 remains blocked.
+
 - Development build 2.55.0-dev.9: add a local, opt-in single-identity manual-only live field trial, using the existing journalled cleanup path and a hardware-MAC witness. General cleanup qualification remains closed.
 
 - Development build 2.55.0-dev.8: recognize legacy clients with a sole matching canonical TP-Link MAC identifier; reuse the strict client identity check before registry removal and check identifier collisions. Simulation and live qualification unchanged.

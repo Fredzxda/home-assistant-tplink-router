@@ -30,6 +30,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "ローカル管理MACアドレスを持つオフラインのクライアントを整理する（Home Assistantのみ）",
+          "cleanup_observed_absence": "観測された不在に基づくクリーンアップを許可（一覧の完全性と動的参照は保証されません）",
           "cleanup_simulation": "シミュレーションモード",
           "cleanup_offline_seconds": "オフライン時間（秒、86400 = 24時間）"
         }
@@ -62,6 +63,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "ローカル管理MACアドレスを持つオフラインのクライアントを整理する（Home Assistantのみ）",
+          "cleanup_observed_absence": "観測された不在に基づくクリーンアップを許可（一覧の完全性と動的参照は保証されません）",
           "cleanup_simulation": "シミュレーションモード",
           "cleanup_offline_seconds": "オフライン時間（秒、86400 = 24時間）"
         }

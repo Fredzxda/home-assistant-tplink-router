@@ -30,6 +30,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
+          "cleanup_observed_absence": "Gözlemlenen yokluğa göre temizlemeye izin ver (listenin eksiksizliği ve dinamik referanslar garanti edilmez)",
           "cleanup_simulation": "Simülasyon modu",
           "cleanup_offline_seconds": "Çevrimdışı süre (saniye, 86400 = 24 saat)"
         }
@@ -62,6 +63,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
+          "cleanup_observed_absence": "Gözlemlenen yokluğa göre temizlemeye izin ver (listenin eksiksizliği ve dinamik referanslar garanti edilmez)",
           "cleanup_simulation": "Simülasyon modu",
           "cleanup_offline_seconds": "Çevrimdışı süre (saniye, 86400 = 24 saat)"
         }

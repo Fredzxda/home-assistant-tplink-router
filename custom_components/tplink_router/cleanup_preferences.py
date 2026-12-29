@@ -6,7 +6,15 @@ CONF_CLEANUP_SIMULATION = "cleanup_simulation"
 CONF_CLEANUP_OFFLINE_SECONDS = "cleanup_offline_seconds"
 CONF_CLEANUP_REDISCOVERY = "cleanup_rediscovery_allowed"
 CONF_CLEANUP_AUTOMATIC = "cleanup_automatic_enabled"
+CONF_CLEANUP_OBSERVED_ABSENCE = "cleanup_observed_absence"
 DEFAULT_CLEANUP_OFFLINE_SECONDS = 86400
+
+
+def prepare_rollout_preferences(data, current):
+    """Changing the policy never arms live or automatic execution implicitly."""
+    if (data.get(CONF_CLEANUP_OBSERVED_ABSENCE) is True) != (current.get(CONF_CLEANUP_OBSERVED_ABSENCE) is True):
+        return {**data, CONF_CLEANUP_SIMULATION: True, CONF_CLEANUP_AUTOMATIC: False}
+    return data
 
 
 def preserve_rediscovery(data, current):

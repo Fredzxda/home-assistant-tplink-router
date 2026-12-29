@@ -30,6 +30,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Nettoyer les clients hors ligne à MAC administrée localement (Home Assistant uniquement)",
+          "cleanup_observed_absence": "Autoriser le nettoyage sur absence observée (liste potentiellement incomplète, références dynamiques non garanties)",
           "cleanup_simulation": "Mode simulation",
           "cleanup_offline_seconds": "Délai hors ligne en secondes (86400 = 24 heures)"
         }
@@ -62,6 +63,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Nettoyer les clients hors ligne à MAC administrée localement (Home Assistant uniquement)",
+          "cleanup_observed_absence": "Autoriser le nettoyage sur absence observée (liste potentiellement incomplète, références dynamiques non garanties)",
           "cleanup_simulation": "Mode simulation",
           "cleanup_offline_seconds": "Délai hors ligne en secondes (86400 = 24 heures)"
         }

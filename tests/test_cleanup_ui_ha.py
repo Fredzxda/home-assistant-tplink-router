@@ -23,11 +23,13 @@ def test_cleanup_form_defaults_and_serialization():
     schema = vol.Schema(_cleanup_fields({}))
     assert schema({}) == {
         "cleanup_rule1": False, "cleanup_simulation": True,
-        "cleanup_offline_seconds": 86400,
+        "cleanup_offline_seconds": 86400, "cleanup_observed_absence": False,
     }
-    assert {field["name"] for field in probatio.to_field_list(schema, custom_serializer=cv.custom_serializer)} == set(schema({}))
+    fields = probatio.to_field_list(schema, custom_serializer=cv.custom_serializer)
+    assert {field["name"] for field in fields} == set(schema({}))
     with pytest.raises(vol.Invalid):
         schema({"cleanup_offline_seconds": 0})
+    assert vol.Schema(_cleanup_fields({"cleanup_simulation": False}))({})["cleanup_simulation"] is True
 
 
 def test_cleanup_entities_have_stable_ids_and_unknown_online_count():
@@ -43,6 +45,7 @@ def test_cleanup_entities_have_stable_ids_and_unknown_online_count():
     assert [sensor.available for sensor in sensors] == [True, True, False]
     assert sensors[0].extra_state_attributes["simulation_effective"] is True
     assert "rule2_status" not in sensors[0].extra_state_attributes
+    assert sensors[0].extra_state_attributes["observed_absence_policy"] is False
     switch = CleanupRediscoverySwitch(coordinator, Mock())
     assert switch.is_on is True
     button = CleanupRunButton(coordinator)
@@ -62,7 +65,7 @@ def test_cleanup_labels_in_every_locale():
         data = json.loads(path.read_text(encoding="utf-8"))
         for step in (data["config"]["step"]["custom"], data["options"]["step"]["init"]):
             assert "cleanup_rule2" not in step["data"]
-        for key in ("cleanup_rule1", "cleanup_simulation", "cleanup_offline_seconds"):
+        for key in ("cleanup_rule1", "cleanup_simulation", "cleanup_offline_seconds", "cleanup_observed_absence"):
             assert data["config"]["step"]["custom"]["data"][key]
             assert data["options"]["step"]["init"]["data"][key] == data["config"]["step"]["custom"]["data"][key]
         for desc in CLEANUP_SENSOR_DESCRIPTIONS:

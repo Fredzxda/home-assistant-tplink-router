@@ -30,6 +30,7 @@
           "support_wifi_passwords": "Irakurri Wi-Fi sareen izenak eta pasahitzak (nagusia, gonbidatuena, IoT) ~5 minuturo",
           "tracker_allowlist": "Sortu bezero-gailuak MAC helbide hauetarako soilik (komaz edo zuriunez bereizita). Utzi hutsik bezero guztiei jarraitzeko. Telefono batek MAC egonkor bat erabili behar du sare honetan, ez helbide pribatu edo ausazko bat.",
           "cleanup_rule1": "Garbitu tokian administratutako MAC helbideak dituzten konexiorik gabeko bezeroak (Home Assistant-en soilik)",
+          "cleanup_observed_absence": "Baimendu garbiketa behatutako absentziaren arabera (zerrendaren osotasuna eta erreferentzia dinamikoak ez daude bermatuta)",
           "cleanup_simulation": "Simulazio modua",
           "cleanup_offline_seconds": "Konexiorik gabeko denbora segundotan (86400 = 24 ordu)"
         }
@@ -62,6 +63,7 @@
           "support_wifi_passwords": "Irakurri Wi-Fi sareen izenak eta pasahitzak (nagusia, gonbidatuena, IoT) ~5 minuturo",
           "tracker_allowlist": "Sortu bezero-gailuak MAC helbide hauetarako soilik (komaz edo zuriunez bereizita). Utzi hutsik bezero guztiei jarraitzeko. Telefono batek MAC egonkor bat erabili behar du sare honetan, ez helbide pribatu edo ausazko bat.",
           "cleanup_rule1": "Garbitu tokian administratutako MAC helbideak dituzten konexiorik gabeko bezeroak (Home Assistant-en soilik)",
+          "cleanup_observed_absence": "Baimendu garbiketa behatutako absentziaren arabera (zerrendaren osotasuna eta erreferentzia dinamikoak ez daude bermatuta)",
           "cleanup_simulation": "Simulazio modua",
           "cleanup_offline_seconds": "Konexiorik gabeko denbora segundotan (86400 = 24 ordu)"
         }

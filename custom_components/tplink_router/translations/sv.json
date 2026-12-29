@@ -30,6 +30,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Rensa offlineklienter med lokalt administrerade MAC-adresser (endast Home Assistant)",
+          "cleanup_observed_absence": "Tillåt rensning baserat på observerad frånvaro (listans fullständighet och dynamiska referenser garanteras inte)",
           "cleanup_simulation": "Simuleringsläge",
           "cleanup_offline_seconds": "Offlinetid i sekunder (86400 = 24 timmar)"
         }
@@ -62,6 +63,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Rensa offlineklienter med lokalt administrerade MAC-adresser (endast Home Assistant)",
+          "cleanup_observed_absence": "Tillåt rensning baserat på observerad frånvaro (listans fullständighet och dynamiska referenser garanteras inte)",
           "cleanup_simulation": "Simuleringsläge",
           "cleanup_offline_seconds": "Offlinetid i sekunder (86400 = 24 timmar)"
         }

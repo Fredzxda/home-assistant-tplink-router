@@ -58,6 +58,7 @@ class CleanupDiagnosticSensor(TPLinkStableObjectIdMixin, CoordinatorEntity, Sens
             "simulation_requested": runtime.requested_simulation,
             "simulation_effective": runtime.engine.options.simulation,
             "live_qualified": runtime.qualification.live,
+            "observed_absence_policy": getattr(runtime, "generalized", False),
             "automatic_enabled": runtime.automatic_enabled,
             "field_preview": getattr(runtime, "preview", None),
         }

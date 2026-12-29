@@ -30,6 +30,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Vyčistit odpojené klienty s lokálně spravovanými MAC adresami (pouze v Home Assistantu)",
+          "cleanup_observed_absence": "Povolit čištění podle pozorované nepřítomnosti (úplnost seznamu a dynamické odkazy nejsou zaručeny)",
           "cleanup_simulation": "Režim simulace",
           "cleanup_offline_seconds": "Doba odpojení v sekundách (86400 = 24 hodin)"
         }
@@ -62,6 +63,7 @@
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
           "cleanup_rule1": "Vyčistit odpojené klienty s lokálně spravovanými MAC adresami (pouze v Home Assistantu)",
+          "cleanup_observed_absence": "Povolit čištění podle pozorované nepřítomnosti (úplnost seznamu a dynamické odkazy nejsou zaručeny)",
           "cleanup_simulation": "Režim simulace",
           "cleanup_offline_seconds": "Doba odpojení v sekundách (86400 = 24 hodin)"
         }
