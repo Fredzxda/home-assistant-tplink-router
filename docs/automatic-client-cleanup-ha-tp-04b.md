@@ -160,3 +160,42 @@ Parent: 91f8321a149c33e31b950151d432df8e899a1e03 (2.55.0 / 5.49.0).
 ### Resume — HA-TP-04b.2c.2
 
 Complete durable recovery, reference/customization/source qualification, common discovery filtering and safe in-memory eviction before connecting the mutation executor behind the live gate; expose config, rediscovery switch and three diagnostics. No live activation until real integration qualification. R2 remains blocked. Preserve the BE800 diagnostics roadmap.
+
+
+## HA-TP-04b.2c.2 — Receipt recovery, shared discovery guard and positive references (2026-12-29)
+
+Parent: 3c69057ee47a8346f720ce284e93883bb420a8c9. Baseline 2.55.0 / 5.49.0.
+
+- Receipt recovery: the runtime now invokes RemovalTransaction.async_finish at startup for a journal in phase removed only. Absence of the exact device and entity IDs is required, together with a device lookup and scan of entry-owned client unique IDs for the MAC; checks are repeated by the existing journal finalizer before clearing the receipt. The engine can idempotently record a confirmed local-unicast MAC; history/exclusions are saved before clearing the receipt. This is completion of a prior confirmed deletion, not permission to initiate deletion in simulation. Intents without receipts, reappearing devices/entities and failed writes remain pending for review; no automatic deletion replay.
+- Startup reconciliation now also checks matching active devices and orphan client entity identities, independent of display entity ID and disabled status. It supplements the entry-scoped registry evidence check. No registry mutation on startup. A missing, conflicting or unreadable registry suspends cleanup.
+- Added a common client_discovery_allowed guard in cleanup_discovery.py. Wired into device_tracker setup restoration and update_items, sensor update_wifi_client_sensors, and access_control setup restoration and new blocked switch creation. Mesh tracking and router summary metrics are unchanged. Existing allowlist rules are retained. The guard checks only committed, durable exclusions; a fresh engine release does not take effect until saved. It is independent of R1/R2 and simulation flags. Positive router, mesh, reservation or blocked evidence bypasses filtering without altering persisted state; ordinary online status alone does not bypass the switch. Previously saved filtering survives a running storage error after successful startup.
+- Discovery readiness is set only after successful startup reconciliation, and explicit discovery qualification defaults to false. With unresolved startup or malformed protection data the helper conservatively allows ordinary discovery rather than risk hiding infrastructure. This is a deliberate provisional choice, not complete live exclusion semantics: a previously excluded client may be rediscovered in those circumstances, or a stale positive protection may bypass the guard. Actual production suppression stays closed until safe handling and end-to-end testing are available. No in-memory entity eviction or reload is wired in this step.
+- Added positive_reference / create_reference_reader with the same static-reference helpers used by HA Core search/related (automation, script, group, person, scene). Checked helper signatures in Core 2026.9.0. Checks include current entity IDs, registry UUIDs and current/legacy device IDs. Positive match protects; empty results and failed/unsupported checks are not negative clearance, including dynamic templates or dashboard references. Customization clearance remains false/unknown by default. Reference lookup is now connected to the registry adapter; performance and completeness need qualification. No user automation/dashboard edits.
+- Neither live removal nor discovery qualification is enabled in the factory; all existing source gates remain false and simulation forced. R2 remains blocked. No additional router requests introduced by this change.
+
+### Actual local verification
+
+Direct git ls-remote failed DNS for github.com. GitHub connector read/write verified. Python 3.13.5, pytest 9.0.2; Home Assistant, tplinkrouterc6u and flake8 absent. Local scratch namespace contains the exact parent engine, MAC identity, transaction and prior runtime/tests (verified Git hashes), with modified engine, runtime, discovery/reference helpers and new tests. The builder is a minimal stub patched by the prior runtime tests, RemovalPlan a matching dataclass stub, registry and journal backends simulated (real transaction and engine code executed). New tests: 26 cases; prior runtime suite: 10 cases rerun.
+
+```text
+python -m pytest -q -p no:cacheprovider
+36 passed in 0.31s
+python -m compileall -q custom_components tests
+PASS (scratch workspace)
+120-character line length check: PASS (scratch workspace)
+```
+
+New cases cover receipt ordering, idempotency, ambiguous/returned registry state, write failure, orphan reconciliation, durable exclusion/release, switch OFF and reconnect, protected-source bypass, malformed/nonlocal receipt identities, running error and positive reference detection. Exact GitHub blob checks for tested code:
+- client_cleanup.py: 6ee683f56bc70e480ba5d8adc61c99b0ead978d8
+- cleanup_runtime.py: d48e793654c7b865775a960f539eecb30fc507a5
+- cleanup_discovery.py: 829fafc280eb1a375f171c3a62d62771d1f96283
+- cleanup_references.py: f33b7e06e2006b536419891031ada2402b8e950a
+- test_cleanup_recovery_discovery.py: 31c962d8c5477b639d2bf267df44ddbf265f1c3f
+- unchanged cleanup_transaction.py: c206de0742260cd5a3d204ed61ba02e2284fce56
+- unchanged prior runtime test: 2dd859f8f6438a5214af876a8c8b6ffce25d6283
+
+The three actual HA platform hook modules, Core helper calls, real Store and actual registry behavior were not executed here; the guard itself and receipt paths were tested. Full regression and flake8 still pending. No intentional CI dispatch, production change, version bump, release or main change.
+
+### Resume — HA-TP-04b.2c.3
+
+Connect the removal executor behind a closed qualification gate. Its final router evidence must be genuinely refreshed after journal intent persistence, not just reused from an earlier poll; registry checks and mutation must be serialized with lifecycle. Resolve startup conflict/malformed-protection handling and the in-memory eviction/reload behavior before enabling exclusion filtering. Qualify source completeness, references/customizations, then expose independent options, switch and diagnostics in all 15 locales. Preserve BE800 observational roadmap. No Tether investigation. 

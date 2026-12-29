@@ -238,10 +238,16 @@ class CleanupEngine:
         """Record suppression only after the later registry layer confirms removal."""
         if not self.is_current_live_candidate(decision):
             raise ValueError("Not a current live cleanup candidate")
-        self._suppressed.add(decision.mac)
-        self._cleaned.add(decision.mac)
-        self._elapsed.pop(decision.mac, None)
-        self._decisions = tuple(item for item in self._decisions if item is not decision)
+        self.record_confirmed_removal(decision.mac)
+
+    def record_confirmed_removal(self, mac: str) -> None:
+        """Replay a verified removal receipt; caller must prove registry absence."""
+        if canonical_mac(mac) != mac or not _local_unicast(mac):
+            raise ValueError("Invalid confirmed removal identity")
+        self._suppressed.add(mac)
+        self._cleaned.add(mac)
+        self._elapsed.pop(mac, None)
+        self._decisions = tuple(item for item in self._decisions if item.mac != mac)
 
     def is_suppressed(self, mac: str) -> bool:
         """Exclude confirmed removals until policy permits release or protection overrides it."""
