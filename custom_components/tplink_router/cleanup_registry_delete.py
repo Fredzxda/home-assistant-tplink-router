@@ -28,6 +28,22 @@ class RegistryDeletion:
             item.via_device_id == device_id for item in self.all_devices()
         )
 
+    def _matches(self, mac):
+        return self.devices.async_get_devices(
+            connections={("mac", mac)}, identifiers={("tplink_router", mac)},
+        )
+
+    def _client_only(self, device, entries, entry_id, mac, router_mac, wifi_keys):
+        # Legacy client records can retain our own canonical MAC identifier.
+        # Never accept foreign, additional or ambiguous identifiers.
+        identifiers_ok = (not device.identifiers
+                          or (device.identifiers == {("tplink_router", mac)}
+                              and any(item.domain == "device_tracker" for item in entries)))
+        return (device.config_entry_id == entry_id and identifiers_ok
+                and device.connections == {("mac", mac)} and mac != router_mac
+                and not self._related(device.id) and bool(entries)
+                and all(_client_entity(item, entry_id, mac, wifi_keys) for item in entries))
+
     def read_evidence(
         self, entry_id, router_mac, wifi_keys, *, references=lambda device, entries: None,
         customization_complete=False,
@@ -55,12 +71,10 @@ class RegistryDeletion:
                 if int(mac[:2], 16) & 1 or mac == "00:00:00:00:00:00":
                     return invalid
                 mesh = any(item.unique_id.startswith(prefix + "mesh_") for item in entries)
+                matches = self._matches(mac)
                 shared = (device.is_composite_device or device.composite_device_id is not None
-                          or any(item.id != device.id for item in self.devices.async_get_devices(
-                              connections={("mac", mac)})))
-                client_only = (not device.identifiers and device.connections == {("mac", mac)}
-                               and mac != router_mac and not self._related(device.id) and bool(entries)
-                               and all(_client_entity(item, entry_id, mac, wifi_keys) for item in entries))
+                          or len(matches) != 1 or matches[0].id != device.id)
+                client_only = self._client_only(device, entries, entry_id, mac, router_mac, wifi_keys)
                 customized = _customized(device, entries, computed_name=self.computed_name)
                 clients.append(RegistryClient(
                     mac, device.id, not shared, client_only, mesh,
@@ -71,25 +85,20 @@ class RegistryDeletion:
             return invalid
         return RegistryEvidence(entry_id, tuple(clients), True, router_mac)
 
-    def remove(self, plan: RemovalPlan) -> None:
+    def remove(self, plan: RemovalPlan, *, router_mac, wifi_keys) -> None:
         device = self.devices.async_get(plan.device_id)
         entries = self._entries(plan)
-        if (device is None or device.config_entry_id != plan.entry_id or device.is_composite_device
-                or device.composite_device_id is not None or device.identifiers
-                or self._related(plan.device_id)):
+        if (device is None or device.is_composite_device or device.composite_device_id is not None
+                or canonical_mac(plan.mac) != plan.mac or int(plan.mac[:2], 16) & 3 != 2):
             raise ValueError("Protected or changed device")
-        if (len(device.connections) != 1
-                or any(kind != "mac" or canonical_mac(value) != plan.mac for kind, value in device.connections)
-                or int(plan.mac[:2], 16) & 3 != 2):
-            raise ValueError("Changed MAC identity")
-        matches = self.devices.async_get_devices(connections=device.connections)
+        if (len(entries) != len(plan.entity_ids)
+                or set(plan.entity_ids) != {item.entity_id for item in entries}):
+            raise ValueError("Changed entity set")
+        if not self._client_only(device, entries, plan.entry_id, plan.mac, canonical_mac(router_mac), wifi_keys):
+            raise ValueError("Changed client ownership or identity")
+        matches = self._matches(plan.mac)
         if len(matches) != 1 or matches[0].id != plan.device_id:
             raise ValueError("Shared or ambiguous MAC")
-        if (not entries or len(entries) != len(plan.entity_ids)
-                or set(plan.entity_ids) != {item.entity_id for item in entries}
-                or any(item.config_entry_id != plan.entry_id or item.platform != "tplink_router"
-                       for item in entries)):
-            raise ValueError("Changed entity ownership or identity")
         for entity_id in plan.entity_ids:
             self.entities.async_remove(entity_id)
         if self._entries(plan) or any(
@@ -102,7 +111,7 @@ class RegistryDeletion:
 
     def absent(self, plan: RemovalPlan) -> bool:
         return (self.devices.async_get(plan.device_id) is None
-                and not self.devices.async_get_devices(connections={("mac", plan.mac)})
+                and not self._matches(plan.mac)
                 and not self._entries(plan)
                 and all(self.entities.async_get(item) is None for item in plan.entity_ids))
 

@@ -1,6 +1,7 @@
 import asyncio
 from copy import deepcopy
 from dataclasses import replace
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -11,6 +12,8 @@ from custom_components.tplink_router.cleanup_removal import RemovalPlan
 from custom_components.tplink_router.cleanup_transaction import PendingRemoval, RemovalTransaction
 
 
+ROUTER = "68:7f:f0:6b:da:aa"
+WIFI_KEYS = ("signal",)
 PLAN = RemovalPlan("entry", "02:11:22:33:44:55", "dev", ("device_tracker.client", "sensor.signal"))
 
 
@@ -55,8 +58,8 @@ def setup_registry():
     dr = Mock()
     er = Mock()
     dr.async_get.side_effect = devices.get
-    dr.async_get_devices.side_effect = lambda *, connections: [
-        item for item in devices.values() if item.connections & connections
+    dr.async_get_devices.side_effect = lambda *, connections, identifiers: [
+        item for item in devices.values() if item.connections & connections or item.identifiers & identifiers
     ]
     dr.async_remove_device.side_effect = devices.pop
     er.async_get.side_effect = entities.get
@@ -73,7 +76,8 @@ def setup_registry():
 
 def execute(tx, deletion, *, qualified=True, revalidate=lambda: PLAN):
     return run(tx.execute(PLAN, live_qualified=qualified, revalidate=revalidate,
-                          remove=deletion.remove, absent=deletion.absent))
+                          remove=partial(deletion.remove, router_mac=ROUTER, wifi_keys=WIFI_KEYS),
+                          absent=deletion.absent))
 
 
 def test_removes_device_and_enabled_and_disabled_entities_then_commits_history():
@@ -186,7 +190,7 @@ def test_device_safety_veto(field, value):
     deletion, devices, entities, _ = setup_registry()
     setattr(devices[PLAN.device_id], field, value)
     with pytest.raises(ValueError):
-        deletion.remove(PLAN)
+        deletion.remove(PLAN, router_mac=ROUTER, wifi_keys=WIFI_KEYS)
     assert len(devices) == 1 and len(entities) == 2
 
 
@@ -197,14 +201,15 @@ def test_related_devices_and_changed_entity_set_veto(change):
         children.return_value = [object()]
     elif change in ("via", "shared"):
         devices["other"] = SimpleNamespace(id="other", via_device_id=PLAN.device_id if change == "via" else None,
-                                           connections={("mac", PLAN.mac)} if change == "shared" else set())
+                                           connections={("mac", PLAN.mac)} if change == "shared" else set(),
+                                           identifiers=set())
     elif change == "foreign_entity":
         entities[PLAN.entity_ids[1]].config_entry_id = "other"
     else:
         entities["sensor.extra"] = SimpleNamespace(entity_id="sensor.extra", config_entry_id=PLAN.entry_id,
                                                    platform="tplink_router")
     with pytest.raises(ValueError):
-        deletion.remove(PLAN)
+        deletion.remove(PLAN, router_mac=ROUTER, wifi_keys=WIFI_KEYS)
     assert deletion.entities.async_remove.call_count == 0
     assert deletion.devices.async_remove_device.call_count == 0
 
@@ -250,3 +255,88 @@ def test_registry_evidence_rejects_ambiguous_mac():
     deletion, devices, _, _ = setup_registry()
     devices[PLAN.device_id].connections.add(("mac", "06:11:22:33:44:55"))
     assert not deletion.read_evidence(PLAN.entry_id, "68:7f:f0:6b:da:aa", ("signal",)).complete
+
+
+def test_legacy_client_identifier_is_not_a_protection_and_transaction_removes_only_that_identity():
+    deletion, devices, entities, _ = setup_registry()
+    devices[PLAN.device_id].identifiers = {("tplink_router", PLAN.mac)}
+    other = SimpleNamespace(id="physical", config_entry_id=PLAN.entry_id, via_device_id=None,
+                            connections={("mac", "bc:00:11:22:33:44")}, identifiers=set())
+    # The unrelated hardware identity must not be deleted with the random MAC.
+    evidence = deletion.read_evidence(PLAN.entry_id, ROUTER, WIFI_KEYS)
+    assert evidence.complete and evidence.clients[0].client_only and evidence.clients[0].owned_by_entry
+    assert evidence.clients[0].protection_reason() == "registry_safety_unknown"
+    devices[other.id] = other
+    tx = RemovalTransaction(MemoryJournal(), PLAN.entry_id)
+    assert execute(tx, deletion) == "removed_pending_commit"
+    assert devices == {other.id: other} and not entities
+    assert deletion.absent(PLAN)
+
+
+@pytest.mark.parametrize("identifiers", [
+    {("foreign", PLAN.mac)},
+    {("tplink_router", PLAN.mac), ("foreign", PLAN.mac)},
+    {("tplink_router", "06:11:22:33:44:55")},
+    {("tplink_router", "02-11-22-33-44-55")},
+])
+def test_noncanonical_or_foreign_identifier_is_never_accepted(identifiers):
+    deletion, devices, entities, _ = setup_registry()
+    devices[PLAN.device_id].identifiers = identifiers
+    evidence = deletion.read_evidence(PLAN.entry_id, ROUTER, WIFI_KEYS)
+    assert not evidence.complete or not evidence.clients[0].client_only
+    with pytest.raises(ValueError):
+        deletion.remove(PLAN, router_mac=ROUTER, wifi_keys=WIFI_KEYS)
+    assert len(devices) == 1 and len(entities) == 2
+    deletion.entities.async_remove.assert_not_called()
+
+
+@pytest.mark.parametrize("change", ["mesh", "router", "sensor_only", "wrong_entity_mac", "foreign_platform"])
+def test_own_identifier_does_not_override_other_client_checks(change):
+    deletion, devices, entities, _ = setup_registry()
+    devices[PLAN.device_id].identifiers = {("tplink_router", PLAN.mac)}
+    tracker = entities[PLAN.entity_ids[0]]
+    router_mac = ROUTER
+    plan = PLAN
+    if change == "mesh":
+        tracker.unique_id = f"{PLAN.entry_id}_tplink_router_mesh_{PLAN.mac}"
+    elif change == "router":
+        router_mac = PLAN.mac
+    elif change == "sensor_only":
+        del entities[tracker.entity_id]
+        plan = replace(PLAN, entity_ids=(PLAN.entity_ids[1],))
+    elif change == "wrong_entity_mac":
+        tracker.unique_id = f"{PLAN.entry_id}_tplink_router_06:11:22:33:44:55"
+    else:
+        tracker.platform = "foreign"
+    evidence = deletion.read_evidence(PLAN.entry_id, router_mac, WIFI_KEYS)
+    assert evidence.complete and not evidence.clients[0].client_only
+    with pytest.raises(ValueError):
+        deletion.remove(plan, router_mac=router_mac, wifi_keys=WIFI_KEYS)
+    deletion.entities.async_remove.assert_not_called()
+    deletion.devices.async_remove_device.assert_not_called()
+
+
+def test_identifier_collision_vetoes_even_without_a_second_mac_connection():
+    deletion, devices, entities, _ = setup_registry()
+    devices[PLAN.device_id].identifiers = {("tplink_router", PLAN.mac)}
+    devices["other"] = SimpleNamespace(id="other", config_entry_id="foreign", via_device_id=None,
+                                       connections=set(), identifiers={("tplink_router", PLAN.mac)})
+    evidence = deletion.read_evidence(PLAN.entry_id, ROUTER, WIFI_KEYS)
+    assert evidence.complete and not evidence.clients[0].owned_by_entry
+    with pytest.raises(ValueError):
+        deletion.remove(PLAN, router_mac=ROUTER, wifi_keys=WIFI_KEYS)
+    deletion.entities.async_remove.assert_not_called()
+    assert len(entities) == 2
+    del devices[PLAN.device_id]
+    entities.clear()
+    assert not deletion.absent(PLAN)
+
+
+def test_matching_identifier_does_not_override_positive_customization_or_reference():
+    deletion, devices, _, _ = setup_registry()
+    devices[PLAN.device_id].identifiers = {("tplink_router", PLAN.mac)}
+    devices[PLAN.device_id].name_by_user = "Important"
+    evidence = deletion.read_evidence(PLAN.entry_id, ROUTER, WIFI_KEYS, references=lambda *_: True)
+    client = evidence.clients[0]
+    assert client.client_only and client.customized and client.referenced
+    assert client.protection_reason() == "customized"

@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.8: recognize legacy clients with a sole matching canonical TP-Link MAC identifier; reuse the strict client identity check before registry removal and check identifier collisions. Simulation and live qualification unchanged.
+
 - Development build 2.55.0-dev.7: ignore the sole Core-generated computed-name alias when checking for positive customization vetoes; preserve real aliases and all other protections.
 
 - Development build 2.55.0-dev.6: recognize default conversation non-exposure metadata, provide isolated indicative cleanup simulation with elapsed absence tracking and localized conditional counts. Live qualification remains closed.

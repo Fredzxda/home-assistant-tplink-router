@@ -449,7 +449,8 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         lambda: registry.read_evidence(entry.entry_id, router_mac, keys, references=references),
         entry.entry_id, logger, exclusions_clear=exclusions_clear, receipt_absent=receipt_absent,
         refresh_evidence=coordinator._async_cleanup_refresh if coordinator is not None else None,
-        registry_remove=registry.remove, lifecycle_ok=lifecycle_ok,
+        registry_remove=lambda plan: registry.remove(plan, router_mac=router_mac, wifi_keys=keys),
+        lifecycle_ok=lifecycle_ok,
         after_removal=(lambda plan: coordinator.cleanup_platform_caches.forget(plan.mac))
         if coordinator is not None else None, platform_absent=platform_absent, field_preview=True,
         automatic_enabled=entry.data.get(CONF_CLEANUP_AUTOMATIC, False),
