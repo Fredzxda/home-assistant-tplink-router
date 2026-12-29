@@ -11,7 +11,8 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers import config_validation as cv
 
 from custom_components.tplink_router.cleanup_entities import (
-    CLEANUP_SENSOR_DESCRIPTIONS, CleanupDiagnosticSensor, CleanupRediscoverySwitch, CleanupRunButton,
+    CLEANUP_SENSOR_DESCRIPTIONS, CleanupAutomaticSwitch, CleanupDiagnosticSensor, CleanupRediscoverySwitch,
+    CleanupRunButton,
 )
 from custom_components.tplink_router.client_cleanup import CleanupDiagnostics, CleanupOptions
 from custom_components.tplink_router.config_flow import _cleanup_fields
@@ -35,7 +36,7 @@ def test_cleanup_entities_have_stable_ids_and_unknown_online_count():
     coordinator.cleanup_runtime = SimpleNamespace(
         diagnostics=CleanupDiagnostics(2, 1, None), status="unqualified_observation",
         engine=SimpleNamespace(options=CleanupOptions(rule2=True)),
-        requested_simulation=False, qualification=SimpleNamespace(live=False),
+        requested_simulation=False, qualification=SimpleNamespace(live=False), automatic_enabled=False,
     )
     sensors = [CleanupDiagnosticSensor(coordinator, desc) for desc in CLEANUP_SENSOR_DESCRIPTIONS]
     assert [sensor.native_value for sensor in sensors] == [2, 1, None]
@@ -46,7 +47,10 @@ def test_cleanup_entities_have_stable_ids_and_unknown_online_count():
     assert switch.is_on is True
     button = CleanupRunButton(coordinator)
     assert button.available is True
-    for entity in [*sensors, switch, button]:
+    automatic = CleanupAutomaticSwitch(coordinator, Mock())
+    assert automatic.is_on is False
+    assert sensors[0].extra_state_attributes['automatic_enabled'] is False
+    for entity in [*sensors, switch, button, automatic]:
         assert entity.entity_description.entity_category == EntityCategory.DIAGNOSTIC
         assert entity.unique_id == f"entry_tplink_router_{entity.translation_key}"
         assert entity.suggested_object_id == STABLE_ENTITY_OBJECT_IDS[entity.translation_key]
@@ -63,3 +67,4 @@ def test_cleanup_labels_in_every_locale():
             assert data["entity"]["sensor"][desc.key]["name"]
         assert data["entity"]["switch"]["cleanup_rediscovery_allowed"]["name"]
         assert data["entity"]["button"]["cleanup_run"]["name"]
+        assert data["entity"]["switch"]["cleanup_automatic_enabled"]["name"]

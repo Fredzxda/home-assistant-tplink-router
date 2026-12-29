@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Permitir redescoberta de clientes removidos"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Limpeza automática de clientes"
       }
     },
     "button": {

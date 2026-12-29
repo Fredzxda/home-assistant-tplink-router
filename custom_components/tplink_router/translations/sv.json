@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Tillåt återupptäckt av borttagna klienter"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Automatisk rensning av klienter"
       }
     },
     "button": {

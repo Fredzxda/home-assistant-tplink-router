@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Ezabatutako bezeroak berriz aurkitzea baimendu"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Bezeroen garbiketa automatikoa"
       }
     },
     "button": {

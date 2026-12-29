@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Povoliť opätovné zistenie odstránených klientov"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Automatické čistenie klientov"
       }
     },
     "button": {

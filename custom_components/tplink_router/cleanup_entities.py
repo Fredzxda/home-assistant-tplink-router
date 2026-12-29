@@ -7,7 +7,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .cleanup_manual import CleanupRequestError, async_request_cleanup
-from .cleanup_preferences import async_set_rediscovery
+from .cleanup_preferences import async_set_automatic_cleanup, async_set_rediscovery
 from .const import DOMAIN
 from .entity_ids import TPLinkStableObjectIdMixin
 
@@ -59,6 +59,7 @@ class CleanupDiagnosticSensor(TPLinkStableObjectIdMixin, CoordinatorEntity, Sens
             "simulation_requested": runtime.requested_simulation,
             "simulation_effective": runtime.engine.options.simulation,
             "live_qualified": runtime.qualification.live,
+            "automatic_enabled": runtime.automatic_enabled,
             "field_preview": getattr(runtime, "preview", None),
         }
 
@@ -126,3 +127,25 @@ class CleanupRunButton(TPLinkStableObjectIdMixin, CoordinatorEntity, ButtonEntit
             await async_request_cleanup(self.coordinator)
         except CleanupRequestError as err:
             raise HomeAssistantError(str(err)) from err
+
+
+AUTOMATIC_CLEANUP_DESCRIPTION = SwitchEntityDescription(
+    key="cleanup_automatic_enabled", translation_key="cleanup_automatic_enabled",
+    entity_category=EntityCategory.DIAGNOSTIC, icon="mdi:delete-clock-outline",
+)
+
+
+class CleanupAutomaticSwitch(CleanupRediscoverySwitch):
+    entity_description = AUTOMATIC_CLEANUP_DESCRIPTION
+
+    @property
+    def is_on(self):
+        runtime = self.coordinator.cleanup_runtime
+        return runtime.automatic_enabled if runtime is not None else None
+
+    async def _set(self, enabled):
+        try:
+            await async_set_automatic_cleanup(self.hass, self.coordinator, self.entry, enabled)
+        except RuntimeError as err:
+            raise HomeAssistantError(str(err)) from err
+        self.async_write_ha_state()

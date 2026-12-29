@@ -51,7 +51,7 @@ def setup(*, simulation=False, qualification=QUALIFIED):
         engine, persistence, RemovalTransaction(journal, "entry"), registry, "entry", Mock(),
         qualification=qualification, clock=clock, receipt_absent=absent, refresh_evidence=refresh,
         registry_remove=remove, lifecycle_ok=Mock(return_value=True), after_removal=Mock(),
-        platform_absent=Mock(return_value=True),
+        platform_absent=Mock(return_value=True), automatic_enabled=True,
     )
     poll = Mock(continuity=0)
     poll.evidence.return_value = SOURCE

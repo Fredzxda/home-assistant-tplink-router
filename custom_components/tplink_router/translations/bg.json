@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Разрешаване на повторно откриване на премахнати клиенти"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Автоматично почистване на клиенти"
       }
     },
     "button": {

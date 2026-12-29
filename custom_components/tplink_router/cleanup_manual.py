@@ -24,6 +24,8 @@ async def async_request_cleanup(coordinator):
     error = cleanup_request_error(coordinator)
     if error is not None:
         raise CleanupRequestError(error)
-    # The coordinator debounces concurrent requests and owns the router lock.
-    # Its normal observation path retains every simulation and safety gate.
-    await coordinator.async_request_refresh()
+    # Core async_refresh serializes with the scheduled/debounced refresh lock.
+    # A task-scoped request cannot leak into a later automatic poll.
+    await coordinator.cleanup_runtime.async_manual_refresh(coordinator.async_refresh)
+    if coordinator.last_update_success is False:
+        raise CleanupRequestError("Router refresh failed; review diagnostics")

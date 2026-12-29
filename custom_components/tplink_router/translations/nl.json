@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Herontdekking van verwijderde clients toestaan"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Automatisch clients opruimen"
       }
     },
     "button": {

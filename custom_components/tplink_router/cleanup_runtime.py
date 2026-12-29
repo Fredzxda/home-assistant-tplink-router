@@ -1,14 +1,17 @@
 """Per-entry cleanup lifecycle; observation only until deletion is qualified."""
+from asyncio import current_task
 from dataclasses import dataclass, replace
 from time import monotonic
 
 from .cleanup_observation import build_observation
 from .cleanup_removal import prepare_removal
 from .cleanup_preview import summarize_capture
+from .cleanup_manual import CleanupRequestError
 from .client_cleanup import CleanupDiagnostics, CleanupOptions
 from .cleanup_preferences import (
     CONF_CLEANUP_RULE1, CONF_CLEANUP_RULE2, CONF_CLEANUP_SIMULATION,
     CONF_CLEANUP_OFFLINE_SECONDS, CONF_CLEANUP_REDISCOVERY, DEFAULT_CLEANUP_OFFLINE_SECONDS,
+    CONF_CLEANUP_AUTOMATIC,
 )
 from .cleanup_discovery import registry_exclusions_clear
 from .mac_identity import canonical_mac
@@ -34,7 +37,7 @@ class CleanupRuntime:
                  *, qualification=CleanupQualification(), clock=monotonic,
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
                  registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None,
-                 field_preview=False):
+                 field_preview=False, automatic_enabled=False):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -63,7 +66,23 @@ class CleanupRuntime:
         self._diagnostic_listeners = []
         self.requested_simulation = True
         self.field_preview = field_preview
+        self.automatic_enabled = automatic_enabled
+        self._manual_task = None
         self.preview = None
+
+    @property
+    def manual_request_active(self):
+        return self._manual_task is not None and self._manual_task is current_task()
+
+    async def async_manual_refresh(self, refresh):
+        """Authorize only the task executing this serialized coordinator refresh."""
+        if self._manual_task is not None:
+            raise CleanupRequestError("A manual cleanup is already in progress")
+        self._manual_task = current_task()
+        try:
+            await refresh()
+        finally:
+            self._manual_task = None
 
     @property
     def manual_cleanup_blocked(self):
@@ -133,6 +152,9 @@ class CleanupRuntime:
         self.evaluation = None
         if not self._blocked:
             self.status = "waiting_for_poll"
+        self.notify_diagnostics()
+
+    def notify_diagnostics(self):
         for callback in tuple(self._diagnostic_listeners):
             try:
                 callback()
@@ -178,6 +200,7 @@ class CleanupRuntime:
         qualification = self.qualification
         return (
             not self._blocked and self._discovery_ready and self._generation == poll.continuity
+            and (self.automatic_enabled is True or self.manual_request_active)
             and options.rule1 is True and options.simulation is False
             and qualification.live is True and qualification.discovery is True
             and qualification.status is True
@@ -366,6 +389,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         registry_remove=registry.remove, lifecycle_ok=lifecycle_ok,
         after_removal=(lambda plan: coordinator.cleanup_platform_caches.forget(plan.mac))
         if coordinator is not None else None, platform_absent=platform_absent, field_preview=True,
+        automatic_enabled=entry.data.get(CONF_CLEANUP_AUTOMATIC, False),
     )
     runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()

@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Kaldırılan istemcilerin yeniden keşfine izin ver"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Otomatik istemci temizliği"
       }
     },
     "button": {

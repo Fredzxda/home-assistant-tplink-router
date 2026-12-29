@@ -5,6 +5,7 @@ CONF_CLEANUP_RULE2 = "cleanup_rule2"
 CONF_CLEANUP_SIMULATION = "cleanup_simulation"
 CONF_CLEANUP_OFFLINE_SECONDS = "cleanup_offline_seconds"
 CONF_CLEANUP_REDISCOVERY = "cleanup_rediscovery_allowed"
+CONF_CLEANUP_AUTOMATIC = "cleanup_automatic_enabled"
 DEFAULT_CLEANUP_OFFLINE_SECONDS = 86400
 
 
@@ -31,3 +32,27 @@ async def async_set_rediscovery(hass, coordinator, entry, allowed):
         if entry.data.get(CONF_CLEANUP_REDISCOVERY, True) != allowed:
             hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_CLEANUP_REDISCOVERY: allowed})
         runtime.engine.set_rediscovery_allowed(allowed)
+
+
+def preserve_cleanup_switches(data, current):
+    return {**preserve_rediscovery(data, current), CONF_CLEANUP_AUTOMATIC: current.get(CONF_CLEANUP_AUTOMATIC, False)}
+
+
+def cleanup_switches_only_change(before, after):
+    keys = {CONF_CLEANUP_REDISCOVERY, CONF_CLEANUP_AUTOMATIC}
+    return (before != after and {k: v for k, v in before.items() if k not in keys} ==
+            {k: v for k, v in after.items() if k not in keys})
+
+
+async def async_set_automatic_cleanup(hass, coordinator, entry, enabled):
+    """Change only automatic execution; keep observations, history and manual requests."""
+    if type(enabled) is not bool:
+        raise ValueError("Invalid automatic cleanup preference")
+    async with coordinator._lock:
+        runtime = coordinator.cleanup_runtime
+        if runtime is None or coordinator._should_stop_polling():
+            raise RuntimeError("Cleanup runtime unavailable")
+        if entry.data.get(CONF_CLEANUP_AUTOMATIC, False) != enabled:
+            hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_CLEANUP_AUTOMATIC: enabled})
+        runtime.automatic_enabled = enabled
+        runtime.notify_diagnostics()

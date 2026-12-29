@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "السماح بإعادة اكتشاف العملاء المحذوفين"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "التنظيف التلقائي للعملاء"
       }
     },
     "button": {

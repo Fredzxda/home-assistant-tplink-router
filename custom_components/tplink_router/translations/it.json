@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "Consenti il rilevamento dei client rimossi"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "Pulizia automatica dei client"
       }
     },
     "button": {

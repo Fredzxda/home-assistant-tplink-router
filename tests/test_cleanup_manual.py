@@ -11,7 +11,8 @@ from test_cleanup_execution import run, setup
 
 def coordinator(runtime):
     return SimpleNamespace(cleanup_runtime=runtime, scan_stopped_at=None,
-                           _should_stop_polling=Mock(return_value=False), async_request_refresh=AsyncMock())
+                           _should_stop_polling=Mock(return_value=False), async_refresh=AsyncMock(),
+                           last_update_success=True)
 
 
 @pytest.mark.parametrize("rule1,rule2", [(True, False), (False, True), (True, True)])
@@ -21,7 +22,7 @@ def test_manual_button_requests_normal_poll_without_bypassing_gates(rule1, rule2
     coord = coordinator(runtime)
     before = runtime.engine.snapshot()
     run(async_request_cleanup(coord))
-    coord.async_request_refresh.assert_awaited_once_with()
+    coord.async_refresh.assert_awaited_once_with()
     assert runtime.engine.snapshot() == before and journal.data is None and exists
     runtime.registry_remove.assert_not_called()
     runtime.refresh_evidence.assert_not_awaited()
@@ -44,13 +45,13 @@ def test_manual_button_refuses_invalid_lifecycle_or_disabled_rules(condition):
         runtime._block("pending_removal_review")
     with pytest.raises(CleanupRequestError):
         run(async_request_cleanup(coord))
-    coord.async_request_refresh.assert_not_awaited()
+    coord.async_refresh.assert_not_awaited()
     runtime.registry_remove.assert_not_called()
 
 
 def test_manual_request_does_not_swallow_refresh_failure():
     runtime, _, _, _, _ = setup(simulation=True)
     coord = coordinator(runtime)
-    coord.async_request_refresh.side_effect = OSError("poll failure")
+    coord.async_refresh.side_effect = OSError("poll failure")
     with pytest.raises(OSError):
         run(async_request_cleanup(coord))

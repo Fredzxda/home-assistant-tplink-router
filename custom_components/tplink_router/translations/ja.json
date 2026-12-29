@@ -508,6 +508,9 @@
       },
       "cleanup_rediscovery_allowed": {
         "name": "削除済みクライアントの再検出を許可"
+      },
+      "cleanup_automatic_enabled": {
+        "name": "クライアントの自動整理"
       }
     },
     "button": {

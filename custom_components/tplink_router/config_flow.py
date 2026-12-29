@@ -17,7 +17,7 @@ from .const import (
 )
 from .cleanup_preferences import (
     CONF_CLEANUP_RULE1, CONF_CLEANUP_RULE2, CONF_CLEANUP_SIMULATION,
-    CONF_CLEANUP_OFFLINE_SECONDS, DEFAULT_CLEANUP_OFFLINE_SECONDS, preserve_rediscovery,
+    CONF_CLEANUP_OFFLINE_SECONDS, DEFAULT_CLEANUP_OFFLINE_SECONDS, preserve_cleanup_switches,
 )
 from .coordinator import TPLinkRouterCoordinator
 from .utils import parse_tracker_allowlist
@@ -242,7 +242,7 @@ class OptionsFlow(config_entries.OptionsFlowWithConfigEntry):
                         TPLinkRouterCoordinator.request, router, router.get_status
                     )
                     user_input[CONF_CLIENT_CLASS] = router.__class__.__name__
-                    user_input = preserve_rediscovery(user_input, self.config_entry.data)
+                    user_input = preserve_cleanup_switches(user_input, self.config_entry.data)
                     self.hass.config_entries.async_update_entry(self.config_entry, data=user_input)
                     return self.async_create_entry(title=user_input[CONF_HOST], data=user_input)
                 except AbortFlow:
