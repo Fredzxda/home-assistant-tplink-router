@@ -1,4 +1,5 @@
 """Physical HA registry mutation, called only inside a qualified transaction."""
+from .cleanup_customization import _customized
 from .cleanup_observation import RegistryClient, RegistryEvidence
 from .cleanup_removal import RemovalPlan
 from .mac_identity import canonical_mac
@@ -11,12 +12,13 @@ class RegistryDeletion:
     protection, ownership and current offline evidence before calling remove.
     """
 
-    def __init__(self, devices, entities, entries_for_device, children_for_device, all_devices):
+    def __init__(self, devices, entities, entries_for_device, children_for_device, all_devices, *, computed_name=None):
         self.devices = devices
         self.entities = entities
         self.entries_for_device = entries_for_device
         self.children_for_device = children_for_device
         self.all_devices = all_devices
+        self.computed_name = computed_name
 
     def _entries(self, plan):
         return self.entries_for_device(self.entities, plan.device_id, include_disabled_entities=True)
@@ -59,7 +61,7 @@ class RegistryDeletion:
                 client_only = (not device.identifiers and device.connections == {("mac", mac)}
                                and mac != router_mac and not self._related(device.id) and bool(entries)
                                and all(_client_entity(item, entry_id, mac, wifi_keys) for item in entries))
-                customized = _customized(device, entries)
+                customized = _customized(device, entries, computed_name=self.computed_name)
                 clients.append(RegistryClient(
                     mac, device.id, not shared, client_only, mesh,
                     True if customized else False if customization_complete is True else None,
@@ -123,30 +125,10 @@ def _client_entity(entity, entry_id, mac, wifi_keys):
         return False
 
 
-def _custom_options(entity):
-    options = entity.options
-    if not options:
-        return False
-    # Core stores the default non-exposure of diagnostic/config entities and trackers.
-    if (entity.entity_category is not None or entity.domain == "device_tracker"):
-        conversation = options.get("conversation")
-        if (set(options) == {"conversation"} and conversation is not None
-                and set(conversation) == {"should_expose"} and conversation["should_expose"] is False):
-            return False
-    return True
-
-
-def _customized(device, entries):
-    if device.name_by_user or device.area_id or device.labels or device.disabled_by == "user":
-        return True
-    return any(item.name or item.icon or item.area_id or item.labels or item.aliases or item.categories
-               or _custom_options(item) or item.disabled_by == "user" or item.hidden_by == "user"
-               for item in entries)
-
-
 def create_registry_deletion(hass) -> RegistryDeletion:
     from homeassistant.helpers import device_registry as dr, entity_registry as er
 
     devices = dr.async_get(hass)
     return RegistryDeletion(devices, er.async_get(hass), er.async_entries_for_device,
-                            dr.async_entries_for_parent_device, lambda: list(devices.devices))
+                            dr.async_entries_for_parent_device, lambda: list(devices.devices),
+                            computed_name=getattr(er, "COMPUTED_NAME", None))

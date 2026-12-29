@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.7: ignore the sole Core-generated computed-name alias when checking for positive customization vetoes; preserve real aliases and all other protections.
+
 - Development build 2.55.0-dev.6: recognize default conversation non-exposure metadata, provide isolated indicative cleanup simulation with elapsed absence tracking and localized conditional counts. Live qualification remains closed.
 
 - Development build 2.55.0-dev.5: compare observed client MACs with HA registry identities in read-only diagnostics; fix router identity binding for legacy config entries without unique_id. Missing clients are not automatically considered offline.
