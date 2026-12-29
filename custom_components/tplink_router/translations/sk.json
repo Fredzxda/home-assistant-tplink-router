@@ -29,9 +29,8 @@
           "support_serving_cells": "Zahrnúť senzory LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Pravidlo 1: vyčistiť odpojených klientov s lokálne spravovanými MAC adresami (iba Home Assistant)",
-          "cleanup_rule2": "Pravidlo 2: zosúladiť so zoznamom zariadení smerovača (blokované do overenia)",
-          "cleanup_simulation": "Požadovaný režim simulácie (povinný do overenia)",
+          "cleanup_rule1": "Vyčistiť odpojených klientov s lokálne spravovanými MAC adresami (iba Home Assistant)",
+          "cleanup_simulation": "Režim simulácie",
           "cleanup_offline_seconds": "Čas odpojenia v sekundách (86400 = 24 hodín)"
         }
       }
@@ -62,9 +61,8 @@
           "support_serving_cells": "Zahrnúť senzory LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Pravidlo 1: vyčistiť odpojených klientov s lokálne spravovanými MAC adresami (iba Home Assistant)",
-          "cleanup_rule2": "Pravidlo 2: zosúladiť so zoznamom zariadení smerovača (blokované do overenia)",
-          "cleanup_simulation": "Požadovaný režim simulácie (povinný do overenia)",
+          "cleanup_rule1": "Vyčistiť odpojených klientov s lokálne spravovanými MAC adresami (iba Home Assistant)",
+          "cleanup_simulation": "Režim simulácie",
           "cleanup_offline_seconds": "Čas odpojenia v sekundách (86400 = 24 hodín)"
         }
       }
@@ -520,6 +518,17 @@
       "cleanup_run": {
         "name": "Vyčistiť klientov"
       }
+    }
+  },
+  "common": {
+    "cleanup_feedback": {
+      "title": "TP-Link Router — Čistenie klientov",
+      "simulation": "Simulácia odstránenia {count} zariadení. Žiadne skutočné odstránenie.",
+      "simulation_unknown": "Simulácia čistenia: počet vhodných zariadení nebolo možné určiť. Žiadne skutočné odstránenie.",
+      "removed": "Z Home Assistant bolo odstránených {count} zariadení.",
+      "no_removal": "Z Home Assistant nebolo odstránené žiadne zariadenie.",
+      "incomplete": "Čistenie sa nepodarilo dokončiť. Skontrolujte diagnostiku. Stav: {status}.",
+      "observations": "Hlásené online: {online}; neaktívne: {inactive}; neaktívne lokálne MAC: {local_inactive}."
     }
   }
 }

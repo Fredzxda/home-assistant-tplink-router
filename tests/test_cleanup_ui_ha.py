@@ -22,7 +22,7 @@ from custom_components.tplink_router.entity_ids import STABLE_ENTITY_OBJECT_IDS
 def test_cleanup_form_defaults_and_serialization():
     schema = vol.Schema(_cleanup_fields({}))
     assert schema({}) == {
-        "cleanup_rule1": False, "cleanup_rule2": False, "cleanup_simulation": True,
+        "cleanup_rule1": False, "cleanup_simulation": True,
         "cleanup_offline_seconds": 86400,
     }
     assert {field["name"] for field in probatio.to_field_list(schema, custom_serializer=cv.custom_serializer)} == set(schema({}))
@@ -42,7 +42,7 @@ def test_cleanup_entities_have_stable_ids_and_unknown_online_count():
     assert [sensor.native_value for sensor in sensors] == [2, 1, None]
     assert [sensor.available for sensor in sensors] == [True, True, False]
     assert sensors[0].extra_state_attributes["simulation_effective"] is True
-    assert sensors[0].extra_state_attributes["rule2_status"] == "inventory_unqualified"
+    assert "rule2_status" not in sensors[0].extra_state_attributes
     switch = CleanupRediscoverySwitch(coordinator, Mock())
     assert switch.is_on is True
     button = CleanupRunButton(coordinator)
@@ -60,7 +60,9 @@ def test_cleanup_labels_in_every_locale():
     root = Path(__file__).parents[1] / "custom_components/tplink_router/translations"
     for path in root.glob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
-        for key in ("cleanup_rule1", "cleanup_rule2", "cleanup_simulation", "cleanup_offline_seconds"):
+        for step in (data["config"]["step"]["custom"], data["options"]["step"]["init"]):
+            assert "cleanup_rule2" not in step["data"]
+        for key in ("cleanup_rule1", "cleanup_simulation", "cleanup_offline_seconds"):
             assert data["config"]["step"]["custom"]["data"][key]
             assert data["options"]["step"]["init"]["data"][key] == data["config"]["step"]["custom"]["data"][key]
         for desc in CLEANUP_SENSOR_DESCRIPTIONS:
@@ -68,3 +70,4 @@ def test_cleanup_labels_in_every_locale():
         assert data["entity"]["switch"]["cleanup_rediscovery_allowed"]["name"]
         assert data["entity"]["button"]["cleanup_run"]["name"]
         assert data["entity"]["switch"]["cleanup_automatic_enabled"]["name"]
+        assert "{count}" in data["common"]["cleanup_feedback"]["simulation"]

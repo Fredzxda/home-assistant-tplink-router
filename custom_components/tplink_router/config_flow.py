@@ -52,7 +52,6 @@ OFFLINE_TIMEOUT_SCHEMA = vol.All(
 def _cleanup_fields(data):
     return {
         vol.Optional(CONF_CLEANUP_RULE1, default=data.get(CONF_CLEANUP_RULE1, False)): cv.boolean,
-        vol.Optional(CONF_CLEANUP_RULE2, default=data.get(CONF_CLEANUP_RULE2, False)): cv.boolean,
         vol.Optional(CONF_CLEANUP_SIMULATION, default=data.get(CONF_CLEANUP_SIMULATION, True)): cv.boolean,
         vol.Optional(
             CONF_CLEANUP_OFFLINE_SECONDS,
@@ -166,6 +165,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors[CONF_TRACKER_ALLOWLIST] = "invalid_mac"
             else:
                 data = {**self.data_initial, **user_input}
+                data.pop(CONF_CLEANUP_RULE2, None)
                 return self.async_create_entry(title=data[CONF_HOST], data=data)
 
         return self.async_show_form(
@@ -243,6 +243,7 @@ class OptionsFlow(config_entries.OptionsFlowWithConfigEntry):
                     )
                     user_input[CONF_CLIENT_CLASS] = router.__class__.__name__
                     user_input = preserve_cleanup_switches(user_input, self.config_entry.data)
+                    user_input.pop(CONF_CLEANUP_RULE2, None)
                     self.hass.config_entries.async_update_entry(self.config_entry, data=user_input)
                     return self.async_create_entry(title=user_input[CONF_HOST], data=user_input)
                 except AbortFlow:

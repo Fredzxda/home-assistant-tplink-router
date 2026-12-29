@@ -16,7 +16,7 @@ from test_cleanup_recovery_discovery import MAC
 def test_options_are_independent_and_simulation_is_forced():
     options = cleanup_options({"cleanup_rule1": False, "cleanup_rule2": True, "cleanup_simulation": False,
                                "cleanup_offline_seconds": 3600, CONF_CLEANUP_REDISCOVERY: False})
-    assert not options.rule1 and options.rule2 and options.simulation
+    assert not options.rule1 and not options.rule2 and options.simulation
     assert options.offline_seconds == 3600 and not options.rediscovery_allowed
 
 

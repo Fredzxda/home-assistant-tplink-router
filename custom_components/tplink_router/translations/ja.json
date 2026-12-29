@@ -29,9 +29,8 @@
           "support_serving_cells": "LTE serving cellsセンサーを含める",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "ルール1：ローカル管理MACアドレスを持つオフラインのクライアントを整理する（Home Assistantのみ）",
-          "cleanup_rule2": "ルール2：ルーターのインベントリと照合する（検証完了まで無効）",
-          "cleanup_simulation": "要求するシミュレーションモード（検証完了まで必須）",
+          "cleanup_rule1": "ローカル管理MACアドレスを持つオフラインのクライアントを整理する（Home Assistantのみ）",
+          "cleanup_simulation": "シミュレーションモード",
           "cleanup_offline_seconds": "オフライン時間（秒、86400 = 24時間）"
         }
       }
@@ -62,9 +61,8 @@
           "support_serving_cells": "LTE serving cellsセンサーを含める",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "ルール1：ローカル管理MACアドレスを持つオフラインのクライアントを整理する（Home Assistantのみ）",
-          "cleanup_rule2": "ルール2：ルーターのインベントリと照合する（検証完了まで無効）",
-          "cleanup_simulation": "要求するシミュレーションモード（検証完了まで必須）",
+          "cleanup_rule1": "ローカル管理MACアドレスを持つオフラインのクライアントを整理する（Home Assistantのみ）",
+          "cleanup_simulation": "シミュレーションモード",
           "cleanup_offline_seconds": "オフライン時間（秒、86400 = 24時間）"
         }
       }
@@ -520,6 +518,17 @@
       "cleanup_run": {
         "name": "クライアントを整理"
       }
+    }
+  },
+  "common": {
+    "cleanup_feedback": {
+      "title": "TP-Link Router — クライアントの整理",
+      "simulation": "{count} 台のデバイス削除をシミュレーションしました。実際の削除はありません。",
+      "simulation_unknown": "整理のシミュレーション：対象デバイスの台数を確定できませんでした。実際の削除はありません。",
+      "removed": "Home Assistantから {count} 台のデバイスを削除しました。",
+      "no_removal": "Home Assistantから削除されたデバイスはありません。",
+      "incomplete": "整理を完了できませんでした。診断を確認してください。状態：{status}。",
+      "observations": "報告されたオンライン：{online}、非アクティブ：{inactive}、非アクティブなローカルMAC：{local_inactive}。"
     }
   }
 }

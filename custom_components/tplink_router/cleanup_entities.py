@@ -6,6 +6,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .cleanup_feedback import CleanupReport
 from .cleanup_manual import CleanupRequestError, async_request_cleanup
 from .cleanup_preferences import async_set_automatic_cleanup, async_set_rediscovery
 from .const import DOMAIN
@@ -54,8 +55,6 @@ class CleanupDiagnosticSensor(TPLinkStableObjectIdMixin, CoordinatorEntity, Sens
         return {
             "cleanup_status": runtime.status,
             "rule1_requested": runtime.engine.options.rule1,
-            "rule2_requested": runtime.engine.options.rule2,
-            "rule2_status": "inventory_unqualified" if runtime.engine.options.rule2 else "disabled",
             "simulation_requested": runtime.requested_simulation,
             "simulation_effective": runtime.engine.options.simulation,
             "live_qualified": runtime.qualification.live,
@@ -124,9 +123,13 @@ class CleanupRunButton(TPLinkStableObjectIdMixin, CoordinatorEntity, ButtonEntit
 
     async def async_press(self):
         try:
-            await async_request_cleanup(self.coordinator)
+            report = await async_request_cleanup(self.coordinator)
         except CleanupRequestError as err:
+            runtime = self.coordinator.cleanup_runtime
+            if runtime is not None:
+                runtime.notify_report(CleanupReport(runtime.engine.options.simulation, "request_refused"))
             raise HomeAssistantError(str(err)) from err
+        self.coordinator.cleanup_runtime.notify_report(report)
 
 
 AUTOMATIC_CLEANUP_DESCRIPTION = SwitchEntityDescription(

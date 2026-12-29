@@ -26,6 +26,7 @@ async def async_request_cleanup(coordinator):
         raise CleanupRequestError(error)
     # Core async_refresh serializes with the scheduled/debounced refresh lock.
     # A task-scoped request cannot leak into a later automatic poll.
-    await coordinator.cleanup_runtime.async_manual_refresh(coordinator.async_refresh)
+    report = await coordinator.cleanup_runtime.async_manual_refresh(coordinator.async_refresh)
     if coordinator.last_update_success is False:
         raise CleanupRequestError("Router refresh failed; review diagnostics")
+    return report

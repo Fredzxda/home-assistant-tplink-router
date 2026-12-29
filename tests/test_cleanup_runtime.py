@@ -31,7 +31,7 @@ def test_options_default_off_and_simulation_forced():
     assert cleanup_options({}) == CleanupOptions()
     options = cleanup_options({"cleanup_rule1": True, "cleanup_rule2": True, "cleanup_simulation": False,
                                "cleanup_rediscovery_allowed": False})
-    assert options.rule1 and options.rule2 and options.simulation and not options.rediscovery_allowed
+    assert options.rule1 and not options.rule2 and options.simulation and not options.rediscovery_allowed
 
 
 def test_disabled_runtime_does_not_read_registry_or_save():

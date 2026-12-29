@@ -29,9 +29,8 @@
           "support_serving_cells": "LTE serving cells sensörlerini ekle",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Kural 1: yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
-          "cleanup_rule2": "Kural 2: yönlendirici envanteriyle eşitle (doğrulanana kadar engelli)",
-          "cleanup_simulation": "İstenen simülasyon modu (doğrulanana kadar zorunlu)",
+          "cleanup_rule1": "Yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
+          "cleanup_simulation": "Simülasyon modu",
           "cleanup_offline_seconds": "Çevrimdışı süre (saniye, 86400 = 24 saat)"
         }
       }
@@ -62,9 +61,8 @@
           "support_serving_cells": "LTE serving cells sensörlerini ekle",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Kural 1: yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
-          "cleanup_rule2": "Kural 2: yönlendirici envanteriyle eşitle (doğrulanana kadar engelli)",
-          "cleanup_simulation": "İstenen simülasyon modu (doğrulanana kadar zorunlu)",
+          "cleanup_rule1": "Yerel olarak yönetilen MAC adresli çevrimdışı istemcileri temizle (yalnızca Home Assistant)",
+          "cleanup_simulation": "Simülasyon modu",
           "cleanup_offline_seconds": "Çevrimdışı süre (saniye, 86400 = 24 saat)"
         }
       }
@@ -520,6 +518,17 @@
       "cleanup_run": {
         "name": "İstemcileri temizle"
       }
+    }
+  },
+  "common": {
+    "cleanup_feedback": {
+      "title": "TP-Link Router — İstemci temizliği",
+      "simulation": "{count} cihazın kaldırılması simüle edildi. Gerçek kaldırma yapılmadı.",
+      "simulation_unknown": "Temizlik simülasyonu: uygun cihaz sayısı belirlenemedi. Gerçek kaldırma yapılmadı.",
+      "removed": "Home Assistant'tan {count} cihaz kaldırıldı.",
+      "no_removal": "Home Assistant'tan hiçbir cihaz kaldırılmadı.",
+      "incomplete": "Temizlik tamamlanamadı. Tanılama bilgilerini inceleyin. Durum: {status}.",
+      "observations": "Çevrimiçi bildirilen: {online}; etkin olmayan: {inactive}; etkin olmayan yerel MAC: {local_inactive}."
     }
   }
 }

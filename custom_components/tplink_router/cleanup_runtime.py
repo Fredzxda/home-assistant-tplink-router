@@ -7,9 +7,10 @@ from .cleanup_observation import build_observation
 from .cleanup_removal import prepare_removal
 from .cleanup_preview import summarize_capture
 from .cleanup_manual import CleanupRequestError
+from .cleanup_feedback import CleanupReport, create_cleanup_notifier
 from .client_cleanup import CleanupDiagnostics, CleanupOptions
 from .cleanup_preferences import (
-    CONF_CLEANUP_RULE1, CONF_CLEANUP_RULE2, CONF_CLEANUP_SIMULATION,
+    CONF_CLEANUP_RULE1, CONF_CLEANUP_SIMULATION,
     CONF_CLEANUP_OFFLINE_SECONDS, CONF_CLEANUP_REDISCOVERY, DEFAULT_CLEANUP_OFFLINE_SECONDS,
     CONF_CLEANUP_AUTOMATIC,
 )
@@ -37,7 +38,7 @@ class CleanupRuntime:
                  *, qualification=CleanupQualification(), clock=monotonic,
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
                  registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None,
-                 field_preview=False, automatic_enabled=False):
+                 field_preview=False, automatic_enabled=False, notifier=None):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -68,6 +69,9 @@ class CleanupRuntime:
         self.field_preview = field_preview
         self.automatic_enabled = automatic_enabled
         self._manual_task = None
+        self._manual_report = None
+        self.notifier = notifier
+        self._last_anomaly = None
         self.preview = None
 
     @property
@@ -79,10 +83,13 @@ class CleanupRuntime:
         if self._manual_task is not None:
             raise CleanupRequestError("A manual cleanup is already in progress")
         self._manual_task = current_task()
+        self._manual_report = None
         try:
             await refresh()
+            return self._manual_report or CleanupReport(self.engine.options.simulation, "no_observation")
         finally:
             self._manual_task = None
+            self._manual_report = None
 
     @property
     def manual_cleanup_blocked(self):
@@ -287,7 +294,37 @@ class CleanupRuntime:
         self.evaluation = None
         self.status = "removal_committed"
 
+    def report(self):
+        preview = self.preview or {}
+        candidates = None
+        if self.status == "ok" and self.evaluation is not None:
+            candidates = sum(decision.candidate for decision in self.evaluation.decisions)
+        return CleanupReport(
+            self.engine.options.simulation, self.status, candidates,
+            int(self.status == "removal_committed"), preview.get("reported_online"),
+            preview.get("reported_inactive"), preview.get("reported_local_mac_inactive"),
+        )
+
+    def notify_report(self, report):
+        if self.notifier is not None:
+            try:
+                self.notifier(report)
+            except Exception:
+                self.logger.warning("TP-Link cleanup notification failed")
+
     async def async_observe(self, poll):
+        """Capture the result of this poll, not a later scheduled observation."""
+        await self._async_observe(poll)
+        if self.manual_request_active:
+            self._manual_report = self.report()
+        elif self.automatic_enabled and self.engine.options.rule1:
+            if self.status == "removal_committed":
+                self.notify_report(self.report())
+            elif self._blocked and self._last_anomaly != self.status:
+                self._last_anomaly = self.status
+                self.notify_report(self.report())
+
+    async def _async_observe(self, poll):
         """Called exactly once per completed poll, not by entity listeners."""
         if self._blocked:
             return
@@ -341,7 +378,7 @@ def cleanup_options(data):
     """Read independent entry flags; production deletion remains forced off."""
     return CleanupOptions(
         rule1=data.get(CONF_CLEANUP_RULE1, False),
-        rule2=data.get(CONF_CLEANUP_RULE2, False),
+        rule2=False,
         simulation=True,
         offline_seconds=data.get(CONF_CLEANUP_OFFLINE_SECONDS, DEFAULT_CLEANUP_OFFLINE_SECONDS),
         rediscovery_allowed=data.get(CONF_CLEANUP_REDISCOVERY, True),
@@ -390,6 +427,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         after_removal=(lambda plan: coordinator.cleanup_platform_caches.forget(plan.mac))
         if coordinator is not None else None, platform_absent=platform_absent, field_preview=True,
         automatic_enabled=entry.data.get(CONF_CLEANUP_AUTOMATIC, False),
+        notifier=await create_cleanup_notifier(hass, entry.entry_id, logger),
     )
     runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()

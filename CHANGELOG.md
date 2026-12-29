@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.4: localized native cleanup notifications, remove unavailable inventory-reconciliation option from the UI, simplify cleanup and simulation labels. Effective simulation and live gates unchanged.
+
 - Development build 2.55.0-dev.3: persistent automatic cleanup diagnostic switch (off by default), task-scoped manual execution independent of automatic mode; existing gates retained.
 
 - Development build 2.55.0-dev.2: add a manual cleanup diagnostic button using the normal coordinator refresh and existing safety gates.

@@ -29,9 +29,8 @@
           "support_serving_cells": "LTE serving cells-sensoren opnemen",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Regel 1: offline clients met lokaal beheerde MAC-adressen opruimen (alleen Home Assistant)",
-          "cleanup_rule2": "Regel 2: afstemmen op de routerinventaris (geblokkeerd tot validatie)",
-          "cleanup_simulation": "Aangevraagde simulatiemodus (verplicht tot validatie)",
+          "cleanup_rule1": "Offline clients met lokaal beheerde MAC-adressen opruimen (alleen Home Assistant)",
+          "cleanup_simulation": "Simulatiemodus",
           "cleanup_offline_seconds": "Offlineduur in seconden (86400 = 24 uur)"
         }
       }
@@ -62,9 +61,8 @@
           "support_serving_cells": "LTE serving cells-sensoren opnemen",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Regel 1: offline clients met lokaal beheerde MAC-adressen opruimen (alleen Home Assistant)",
-          "cleanup_rule2": "Regel 2: afstemmen op de routerinventaris (geblokkeerd tot validatie)",
-          "cleanup_simulation": "Aangevraagde simulatiemodus (verplicht tot validatie)",
+          "cleanup_rule1": "Offline clients met lokaal beheerde MAC-adressen opruimen (alleen Home Assistant)",
+          "cleanup_simulation": "Simulatiemodus",
           "cleanup_offline_seconds": "Offlineduur in seconden (86400 = 24 uur)"
         }
       }
@@ -520,6 +518,17 @@
       "cleanup_run": {
         "name": "Clients opruimen"
       }
+    }
+  },
+  "common": {
+    "cleanup_feedback": {
+      "title": "TP-Link Router — Clients opruimen",
+      "simulation": "Simulatie van verwijdering van {count} apparaten. Geen daadwerkelijke verwijdering.",
+      "simulation_unknown": "Opruimsimulatie: het aantal geschikte apparaten kon niet worden vastgesteld. Geen daadwerkelijke verwijdering.",
+      "removed": "{count} apparaat/apparaten verwijderd uit Home Assistant.",
+      "no_removal": "Geen apparaat verwijderd uit Home Assistant.",
+      "incomplete": "Opruimen kon niet worden voltooid. Bekijk de diagnostiek. Status: {status}.",
+      "observations": "Gemeld online: {online}; inactief: {inactive}; inactieve lokale MAC-adressen: {local_inactive}."
     }
   }
 }

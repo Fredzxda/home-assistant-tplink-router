@@ -29,9 +29,8 @@
           "support_serving_cells": "Inkludera LTE serving cells-sensorer",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Regel 1: rensa offlineklienter med lokalt administrerade MAC-adresser (endast Home Assistant)",
-          "cleanup_rule2": "Regel 2: stäm av mot routerns inventering (blockerad tills verifiering)",
-          "cleanup_simulation": "Begärt simuleringsläge (obligatoriskt tills verifiering)",
+          "cleanup_rule1": "Rensa offlineklienter med lokalt administrerade MAC-adresser (endast Home Assistant)",
+          "cleanup_simulation": "Simuleringsläge",
           "cleanup_offline_seconds": "Offlinetid i sekunder (86400 = 24 timmar)"
         }
       }
@@ -62,9 +61,8 @@
           "support_serving_cells": "Inkludera LTE serving cells-sensorer",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Regel 1: rensa offlineklienter med lokalt administrerade MAC-adresser (endast Home Assistant)",
-          "cleanup_rule2": "Regel 2: stäm av mot routerns inventering (blockerad tills verifiering)",
-          "cleanup_simulation": "Begärt simuleringsläge (obligatoriskt tills verifiering)",
+          "cleanup_rule1": "Rensa offlineklienter med lokalt administrerade MAC-adresser (endast Home Assistant)",
+          "cleanup_simulation": "Simuleringsläge",
           "cleanup_offline_seconds": "Offlinetid i sekunder (86400 = 24 timmar)"
         }
       }
@@ -520,6 +518,17 @@
       "cleanup_run": {
         "name": "Rensa klienter"
       }
+    }
+  },
+  "common": {
+    "cleanup_feedback": {
+      "title": "TP-Link Router — Rensning av klienter",
+      "simulation": "Simulering av borttagning av {count} enheter. Ingen faktisk borttagning.",
+      "simulation_unknown": "Simulering av rensning: antalet lämpliga enheter kunde inte fastställas. Ingen faktisk borttagning.",
+      "removed": "{count} enheter togs bort från Home Assistant.",
+      "no_removal": "Ingen enhet togs bort från Home Assistant.",
+      "incomplete": "Rensningen kunde inte slutföras. Kontrollera diagnostiken. Status: {status}.",
+      "observations": "Rapporterade online: {online}; inaktiva: {inactive}; inaktiva lokala MAC-adresser: {local_inactive}."
     }
   }
 }

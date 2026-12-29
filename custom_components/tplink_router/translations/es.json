@@ -29,9 +29,8 @@
           "support_serving_cells": "Incluir sensores de LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Regla 1: limpiar clientes desconectados con direcciones MAC administradas localmente (solo Home Assistant)",
-          "cleanup_rule2": "Regla 2: conciliar con el inventario del router (bloqueada hasta su validación)",
-          "cleanup_simulation": "Modo de simulación solicitado (obligatorio hasta la validación)",
+          "cleanup_rule1": "Limpiar clientes desconectados con direcciones MAC administradas localmente (solo Home Assistant)",
+          "cleanup_simulation": "Modo de simulación",
           "cleanup_offline_seconds": "Tiempo sin conexión en segundos (86400 = 24 horas)"
         }
       }
@@ -62,9 +61,8 @@
           "support_serving_cells": "Incluir sensores de LTE serving cells",
           "support_wifi_passwords": "Read Wi-Fi network names and passwords (main, guest, IoT) every ~5 minutes",
           "tracker_allowlist": "Only create client devices for these MAC addresses (comma or space separated). Leave empty to track every client. A phone must use a stable MAC on this network, not a private or random address.",
-          "cleanup_rule1": "Regla 1: limpiar clientes desconectados con direcciones MAC administradas localmente (solo Home Assistant)",
-          "cleanup_rule2": "Regla 2: conciliar con el inventario del router (bloqueada hasta su validación)",
-          "cleanup_simulation": "Modo de simulación solicitado (obligatorio hasta la validación)",
+          "cleanup_rule1": "Limpiar clientes desconectados con direcciones MAC administradas localmente (solo Home Assistant)",
+          "cleanup_simulation": "Modo de simulación",
           "cleanup_offline_seconds": "Tiempo sin conexión en segundos (86400 = 24 horas)"
         }
       }
@@ -520,6 +518,17 @@
       "cleanup_run": {
         "name": "Limpiar clientes"
       }
+    }
+  },
+  "common": {
+    "cleanup_feedback": {
+      "title": "TP-Link Router — Limpieza de clientes",
+      "simulation": "Simulación de la eliminación de {count} dispositivos. No se ha eliminado ninguno realmente.",
+      "simulation_unknown": "Simulación de limpieza: no se pudo determinar el número de dispositivos aptos. No se ha eliminado ninguno realmente.",
+      "removed": "{count} dispositivo(s) eliminado(s) de Home Assistant.",
+      "no_removal": "No se ha eliminado ningún dispositivo de Home Assistant.",
+      "incomplete": "No se pudo completar la limpieza. Revise el diagnóstico. Estado: {status}.",
+      "observations": "Declarados conectados: {online}; inactivos: {inactive}; MAC locales inactivas: {local_inactive}."
     }
   }
 }
