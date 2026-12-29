@@ -513,6 +513,9 @@
     "button": {
       "reboot": {
         "name": "Starta om"
+      },
+      "cleanup_run": {
+        "name": "Rensa klienter"
       }
     }
   }

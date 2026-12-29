@@ -120,6 +120,7 @@ STABLE_ENTITY_OBJECT_IDS: dict[str, str] = {
     "access_control": "Access Control",
     "led": "LED",
     "scanning": "Router data fetching",
+    "cleanup_run": "Clean up clients",
     "cleanup_cleaned_clients": "Cleaned clients",
     "cleanup_excluded_clients": "Excluded clients",
     "cleanup_excluded_online_clients": "Excluded clients currently online",

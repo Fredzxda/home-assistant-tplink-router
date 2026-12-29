@@ -11,7 +11,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers import config_validation as cv
 
 from custom_components.tplink_router.cleanup_entities import (
-    CLEANUP_SENSOR_DESCRIPTIONS, CleanupDiagnosticSensor, CleanupRediscoverySwitch,
+    CLEANUP_SENSOR_DESCRIPTIONS, CleanupDiagnosticSensor, CleanupRediscoverySwitch, CleanupRunButton,
 )
 from custom_components.tplink_router.client_cleanup import CleanupDiagnostics, CleanupOptions
 from custom_components.tplink_router.config_flow import _cleanup_fields
@@ -44,7 +44,9 @@ def test_cleanup_entities_have_stable_ids_and_unknown_online_count():
     assert sensors[0].extra_state_attributes["rule2_status"] == "inventory_unqualified"
     switch = CleanupRediscoverySwitch(coordinator, Mock())
     assert switch.is_on is True
-    for entity in [*sensors, switch]:
+    button = CleanupRunButton(coordinator)
+    assert button.available is True
+    for entity in [*sensors, switch, button]:
         assert entity.entity_description.entity_category == EntityCategory.DIAGNOSTIC
         assert entity.unique_id == f"entry_tplink_router_{entity.translation_key}"
         assert entity.suggested_object_id == STABLE_ENTITY_OBJECT_IDS[entity.translation_key]
@@ -60,3 +62,4 @@ def test_cleanup_labels_in_every_locale():
         for desc in CLEANUP_SENSOR_DESCRIPTIONS:
             assert data["entity"]["sensor"][desc.key]["name"]
         assert data["entity"]["switch"]["cleanup_rediscovery_allowed"]["name"]
+        assert data["entity"]["button"]["cleanup_run"]["name"]

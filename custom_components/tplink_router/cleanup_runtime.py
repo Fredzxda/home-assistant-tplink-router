@@ -66,6 +66,10 @@ class CleanupRuntime:
         self.preview = None
 
     @property
+    def manual_cleanup_blocked(self):
+        return self._blocked
+
+    @property
     def diagnostics(self):
         suppressed, cleaned = self._saved_exclusions
         online = self.engine.diagnostics.excluded_online_clients if self._online_qualified else None

@@ -513,6 +513,9 @@
     "button": {
       "reboot": {
         "name": "Berrabiarazi"
+      },
+      "cleanup_run": {
+        "name": "Garbitu bezeroak"
       }
     }
   }

@@ -1,10 +1,12 @@
 """Router-scoped local controls and diagnostics; no router configuration writes."""
+from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .cleanup_manual import CleanupRequestError, async_request_cleanup
 from .cleanup_preferences import async_set_rediscovery
 from .const import DOMAIN
 from .entity_ids import TPLinkStableObjectIdMixin
@@ -98,3 +100,29 @@ class CleanupRediscoverySwitch(TPLinkStableObjectIdMixin, CoordinatorEntity, Swi
 
     async def async_turn_off(self, **kwargs):
         await self._set(False)
+
+
+CLEANUP_BUTTON_DESCRIPTION = ButtonEntityDescription(
+    key="cleanup_run", translation_key="cleanup_run",
+    entity_category=EntityCategory.DIAGNOSTIC, icon="mdi:delete-sweep-outline",
+)
+
+
+class CleanupRunButton(TPLinkStableObjectIdMixin, CoordinatorEntity, ButtonEntity):
+    _attr_has_entity_name = True
+    entity_description = CLEANUP_BUTTON_DESCRIPTION
+
+    def __init__(self, coordinator):
+        super().__init__(coordinator)
+        self._attr_device_info = coordinator.device_info
+        self._attr_unique_id = f"{coordinator.unique_id}_{DOMAIN}_{self.entity_description.key}"
+
+    @property
+    def available(self):
+        return self.coordinator.cleanup_runtime is not None
+
+    async def async_press(self):
+        try:
+            await async_request_cleanup(self.coordinator)
+        except CleanupRequestError as err:
+            raise HomeAssistantError(str(err)) from err

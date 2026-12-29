@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.2: add a manual cleanup diagnostic button using the normal coordinator refresh and existing safety gates.
+
 - Development build 2.55.0-dev.1: add a read-only unqualified field preview to the cleanup diagnostics for initial HA installation testing. Effective simulation and all live qualification gates remain closed.
 
 ### Added

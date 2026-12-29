@@ -513,6 +513,9 @@
     "button": {
       "reboot": {
         "name": "Restartovat"
+      },
+      "cleanup_run": {
+        "name": "Vyčistit klienty"
       }
     }
   }

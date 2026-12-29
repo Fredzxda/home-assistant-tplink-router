@@ -513,6 +513,9 @@
     "button": {
       "reboot": {
         "name": "Reboot"
+      },
+      "cleanup_run": {
+        "name": "Clean up clients"
       }
     }
   }

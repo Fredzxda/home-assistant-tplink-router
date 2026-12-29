@@ -513,6 +513,9 @@
     "button": {
       "reboot": {
         "name": "Yeniden başlat"
+      },
+      "cleanup_run": {
+        "name": "İstemcileri temizle"
       }
     }
   }

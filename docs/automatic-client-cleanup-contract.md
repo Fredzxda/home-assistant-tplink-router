@@ -78,6 +78,10 @@ Config and options forms expose independent R1/R2 requests (off), requested simu
 
 User chose direct testing on the existing HA installation instead of waiting for full local regression/CI. Prepare an explicitly versioned 2.55.0-dev.1 field build, retaining forced effective simulation, all closed qualification gates, and no router writes. When a rule is requested, the cleaned-client diagnostic exposes raw structurally valid capture counts (online, inactive, inactive locally administered unicast MACs, mesh/reservation/blocked records, unknown sources as null), labelled unqualified. The field preview is read-only and separate from the decision engine: no candidate authorization, persistent exclusion change or additional router read. Failed/invalidated observations clear preview. First field trial is startup, UI and evidence collection, not validation of physical deletion. Preserve current config entry and original source for rollback. Core restart if needed, never reboot the NAS or VM (Synology ticket 4087121).
 
+## HA-TP-05a.1 — Manual cleanup button (approved extension)
+
+Add one router-scoped diagnostic button, Clean up clients, on development version 2.55.0-dev.2. Pressing requests a normal coordinator refresh using HA's existing debouncer and lock, not a second deletion path. Refuse when no rule is enabled, polling is paused/stopping, runtime unavailable or cleanup suspended. Respect all existing offline thresholds, protection, simulation and live gates. No forced session or bypass; the request may be coalesced with another poll. Current field build remains read-only, exposing unqualified counts only. No router writes.
+
 ## Next step
 HA-TP-05 — Qualification: obtain a compatible local Python/HA test environment, run full regression and flake8 on 2.55.0 / 5.49.0 before intentional CI. Complete real platform teardown/queued-addition races, actual reference/customization clearance, source qualification and startup reconciliation. Qualify simulation on BE800 without production modifications until authorized; do not activate live removal solely because the UI requests it. Keep R2 blocked. Preserve the BE800 diagnostic roadmap.
 
