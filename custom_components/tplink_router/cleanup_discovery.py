@@ -10,20 +10,26 @@ def client_discovery_allowed(coordinator, mac):
     not protection: the global rediscovery switch governs that case.
     """
     runtime = getattr(coordinator, "cleanup_runtime", None)
-    if runtime is None or runtime.is_discovery_excluded(mac) is not True:
+    if runtime is None:
         return True
-    try:
-        identity = canonical_mac(mac)
-        status = coordinator.status
-        if canonical_mac(status.lan_macaddr) == identity:
+    if runtime.is_discovery_held(mac) is True:
+        return False
+    if runtime.is_discovery_excluded(mac) is not True:
+        return True
+    identity = canonical_mac(mac)
+
+    def matches(raw):
+        try:
+            return canonical_mac(raw) == identity
+        except ValueError:
+            return False
+
+    if matches(getattr(getattr(coordinator, "status", None), "lan_macaddr", None)):
+        return True
+    for name in ("mesh_nodes", "reservations", "blocked_devices"):
+        rows = getattr(coordinator, name, None)
+        if isinstance(rows, (list, tuple)) and any(matches(getattr(row, "macaddr", None)) for row in rows):
             return True
-        for name in ("mesh_nodes", "reservations", "blocked_devices"):
-            for row in getattr(coordinator, name, None) or ():
-                if canonical_mac(row.macaddr) == identity:
-                    return True
-    except (AttributeError, TypeError, ValueError):
-        # Do not hide a potentially protected client on malformed evidence.
-        return True
     return False
 
 

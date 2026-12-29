@@ -28,7 +28,7 @@ class CleanupRuntime:
     def __init__(self, engine, persistence, transaction, read_registry, entry_id, logger,
                  *, qualification=CleanupQualification(), clock=monotonic,
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
-                 registry_remove=None, lifecycle_ok=None, after_removal=None):
+                 registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -43,6 +43,8 @@ class CleanupRuntime:
         self.registry_remove = registry_remove
         self.lifecycle_ok = lifecycle_ok
         self.after_removal = after_removal
+        self.platform_absent = platform_absent
+        self._retiring = {}
         self._inflight_mac = None
         self.status = "initializing"
         self.evaluation = None
@@ -56,13 +58,33 @@ class CleanupRuntime:
         snapshot = self.engine.snapshot()
         return snapshot["suppressed"], snapshot["cleaned"]
 
+    def is_discovery_held(self, mac):
+        """Do not recreate an entity until Core has completed its removal."""
+        try:
+            identity = canonical_mac(mac)
+        except ValueError:
+            return False
+        if identity == self._inflight_mac:
+            return True
+        if identity not in self._retiring:
+            return False
+        plan = self._retiring[identity]
+        if plan is not None:
+            try:
+                if self.platform_absent(plan) is True:
+                    del self._retiring[identity]
+                    return False
+            except Exception:
+                pass
+        return True
+
     def is_discovery_excluded(self, mac):
         """Use durable exclusions plus the in-flight transaction hold."""
-        if not self._discovery_ready or self.qualification.discovery is not True:
+        if self.qualification.discovery is not True:
             return False
         try:
             identity = canonical_mac(mac)
-            return identity == self._inflight_mac or identity in self._saved_exclusions[0]
+            return self.is_discovery_held(identity) or identity in self._saved_exclusions[0]
         except ValueError:
             return False
 
@@ -125,7 +147,7 @@ class CleanupRuntime:
             and {"mesh", "reservations", "blocked"} <= qualification.protections
             and all(callable(callback) for callback in (
                 self.refresh_evidence, self.registry_remove, self.receipt_absent,
-                self.lifecycle_ok, self.after_removal,
+                self.lifecycle_ok, self.after_removal, self.platform_absent,
             )) and self.lifecycle_ok() is True
         )
 
@@ -197,11 +219,13 @@ class CleanupRuntime:
         if outcome != "committed":
             self._block("pending_removal_review")
             return
+        # A failed cache eviction must keep the hold; Core may still be removing entities.
+        self._retiring[plan.mac] = None
+        self.after_removal(plan)
+        self._retiring[plan.mac] = plan
         self._inflight_mac = None
         self.evaluation = None
         self.status = "removal_committed"
-        if self.lifecycle_ok() is True:
-            self.after_removal()
 
     async def async_observe(self, poll):
         """Called exactly once per completed poll, not by entity listeners."""
@@ -253,8 +277,11 @@ def cleanup_options(data):
     )
 
 
-async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordinator=None, after_removal=None):
+async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordinator=None):
     from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers.entity_platform import async_get_platforms
+
+    from .cleanup_platforms import platform_entities_absent
 
     from .cleanup_references import create_reference_reader
     from .cleanup_registry_delete import create_registry_deletion
@@ -280,12 +307,17 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         return (coordinator is not None and coordinator._lock.locked()
                 and not coordinator._should_stop_polling() and coordinator.scan_stopped_at is None)
 
+    def platform_absent(plan):
+        return platform_entities_absent(plan, async_get_platforms(hass, "tplink_router"), hass.states)
+
     runtime = CleanupRuntime(
         engine, persistence, transaction,
         lambda: registry.read_evidence(entry.entry_id, entry.unique_id, keys, references=references),
         entry.entry_id, logger, exclusions_clear=exclusions_clear, receipt_absent=receipt_absent,
         refresh_evidence=coordinator._async_cleanup_refresh if coordinator is not None else None,
-        registry_remove=registry.remove, lifecycle_ok=lifecycle_ok, after_removal=after_removal,
+        registry_remove=registry.remove, lifecycle_ok=lifecycle_ok,
+        after_removal=(lambda plan: coordinator.cleanup_platform_caches.forget(plan.mac))
+        if coordinator is not None else None, platform_absent=platform_absent,
     )
     await runtime.async_start()
     return runtime

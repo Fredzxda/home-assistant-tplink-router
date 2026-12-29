@@ -233,3 +233,38 @@ Actual HA setup/coordinator hooks are source-reviewed, not executed here. Full r
 ### Resume — HA-TP-04b.2c.4
 
 Resolve throughput/reload resetting unrelated timers, exclusion handling on unresolved startup, malformed protection, in-memory lifecycle and full HA source/reference qualification before live activation. Wire independent options, simulation, rediscovery switch and three diagnostics (15 locales). Preserve BE800 diagnostics roadmap.
+
+
+## HA-TP-04b.2c.4 — Targeted platform eviction and continuity (2026-12-29)
+
+Parent: ce75f957b4fb43b90a268ec8b1fe50de76558585. Baseline 2.55.0 / 5.49.0.
+
+- Automatic cleanup no longer schedules the existing full-entry reload. Per-coordinator CleanupPlatformCaches registers the three client-only platform caches at setup and unregisters at config-entry unload. On a committed removal it forgets only that canonical MAC (including its per-metric keys). Mesh, router/global metrics, unrelated clients and other entries are not evicted. Manual removal's existing reload path is unchanged.
+- Inspected HA Core 2026.9.0 entity.py and entity_platform.py: registry remove events schedule entity teardown, which removes platform membership and eventually state. Use Core's normal removal path rather than call entity removal twice or modify private storage. A retirement hold blocks rediscovery, including positive protection bypass, until the removed entity IDs are absent from all integration platforms and HA states. The hold remains on cache eviction failure; cleanup suspends. Durable exclusion is independent of the hold. It applies after successful startup or on a startup review conflict when discovery has been qualified. Inconsistent restored registry records are not automatically deleted.
+- Malformed protection rows no longer cause an unconditional discovery bypass for every excluded MAC; individually valid positive router/mesh/reservation/blocked identities still bypass durable filtering after teardown. No negative source qualification claimed. No change to R1 threshold or R2 gate. One candidate per normal poll remains the provisional load limit, with one additional strict read-only session per attempt. A successful removal no longer resets the timers of unrelated clients. A veto or failed observation still conservatively invalidates continuity.
+- Current production factory still forces simulation, with status/discovery/live/source qualifications false. No actual automatic removals or new filtering enabled. Need real HA tests for asynchronous registry event delivery, pending entity-add jobs, state removal, renamed IDs, unload races and repeat discovery; the platform/state absence predicate alone does not prove that no queued addition exists. Retiring plans are process-local. Startup recovery and delayed registry persistence conflicts remain review-only. Do not claim that existing restored registry records disappear automatically.
+
+### Actual local verification
+
+Direct git ls-remote failed DNS for github.com. GitHub connector read/write verified. Python 3.13.5. Copied the previous scratch workspace with exact parent engine, runtime, journal, observation, preflight, discovery, reference and refresh sources (Git blob hashes verified). Executed the existing 60 runtime/recovery/execution cases (updated the removal callback fixture for eviction instead of reload) plus 8 new tests, with mocked router, registry, persistence, platform and state boundaries. Real engine/runtime/journal modules executed.
+
+```text
+python -m pytest -q -p no:cacheprovider
+68 passed in 0.56s
+python -m compileall -q custom_components tests
+PASS (scratch workspace)
+120-character line length check: PASS (five changed/new locally tested files)
+```
+
+New cases: MAC-specific eviction, per-entry isolation and unregister, platform AND state absence, two consecutive eligible clients removed on successive polls while preserving offline age, teardown hold overrides positive bypass until completion, cache failure hold, malformed row handling, retained exclusions on startup conflict. Exact tested Git hashes:
+- cleanup_runtime.py: cb51776dcb2b74fac2c272913b42ef13776133ae
+- cleanup_discovery.py: b21e75feacb31730ed702a03baa3778ad9e12796
+- cleanup_platforms.py: 67901dfc44bc719ba407338bfcf6bed0ea677b4b
+- test_cleanup_execution.py: 28c8d1340d7992040fa9c83507b207e23f2a97f4
+- test_cleanup_eviction.py: 0be61ee025820fa3cb44aad1b94c0dab0d6b0379
+
+Actual HA setup/coordinator/platform hook edits source-reviewed, not executed locally. Full non-regression, Flake8, actual HA and tplinkrouterc6u 5.49.0 qualification pending. No intentional CI dispatch, deployment, release, version bump or main change. No Tether investigation.
+
+### Resume — HA-TP-04c
+
+Wire user-facing options, switch and diagnostics in all 15 locales; qualification gates remain closed. Finish end-to-end HA platform and registry tests, reference/customization and router-source qualification, startup conflict policy, and full regression before live use. Keep BE800 diagnostic roadmap and R2 blocked.

@@ -13,6 +13,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .coordinator import TPLinkRouterCoordinator
 from .cleanup_discovery import client_discovery_allowed
+from .cleanup_platforms import register_client_cache
 from .wifi_password import band_channels
 from .utils import (
     allowlist_macs,
@@ -222,6 +223,7 @@ async def async_setup_entry(
     as_device = entry.data.get(CONF_TRACKER_AS_DEVICE, False)
     registry = entity_registry.async_get(hass)
     tracked: dict[MAC_ADDR, TPLinkTracker] = {}
+    register_client_cache(coordinator, entry, tracked)
     tracked_nodes: dict[MAC_ADDR, TPLinkMeshTracker] = {}
     to_restore: list[TPLinkTracker | TPLinkMeshTracker] = []
     unique_id_prefix = f"{coordinator.unique_id}_{DOMAIN}_"

@@ -40,6 +40,7 @@ from .const import (
 from .utils import safe_call, is_retryable_error
 from .cleanup_observation import PollCapture
 from .cleanup_poll import CleanupPollState
+from .cleanup_platforms import CleanupPlatformCaches
 from .cleanup_refresh import capture_removal_evidence
 from .wifi_password import (
     WIFI_PASSWORD_POLL_EVERY,
@@ -320,6 +321,7 @@ class TPLinkRouterCoordinator(DataUpdateCoordinator):
         self.support_dhcp_reservations = support_dhcp_reservations
 
         self.cleanup_poll = CleanupPollState()
+        self.cleanup_platform_caches = CleanupPlatformCaches()
         self.cleanup_runtime = None
         self._scan_stopped_at: datetime | None = None
         self.removal_reload_unsub: CALLBACK_TYPE | None = None

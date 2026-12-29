@@ -30,6 +30,7 @@ from .const import DOMAIN, CONF_SUPPORT_TRACKER
 from .utils import allowlist_macs, mac_allowed
 from .coordinator import TPLinkRouterCoordinator
 from .cleanup_discovery import client_discovery_allowed
+from .cleanup_platforms import register_client_cache
 from .entity_ids import TPLinkStableObjectIdMixin, stable_object_id
 from .port import find_port_status, update_port_items
 from .mesh import find_mesh_node, mesh_device_info, update_mesh_sensor_items
@@ -922,6 +923,7 @@ async def async_setup_entry(
     tracked_mesh: set[tuple[str, str]] = set()
     tracked_repeater: set[str] = set()
     tracked_wifi_clients: set[tuple[str, str]] = set()
+    register_client_cache(coordinator, entry, tracked_wifi_clients)
     wifi_summary_added = False
     # These sensors join devices the tracker platform creates.
     support_tracker = entry.data.get(CONF_SUPPORT_TRACKER, True)

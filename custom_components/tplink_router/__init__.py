@@ -358,7 +358,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         coordinator.cleanup_runtime = await create_cleanup_runtime(
             hass, entry, _LOGGER, max_gap_seconds=max(1, entry.data[CONF_SCAN_INTERVAL] * 2),
             coordinator=coordinator,
-            after_removal=lambda: _schedule_reload_after_removal(hass, coordinator, entry.entry_id),
         )
     except Exception:
         coordinator.cleanup_runtime = None

@@ -51,6 +51,7 @@ def setup(*, simulation=False, qualification=QUALIFIED):
         engine, persistence, RemovalTransaction(journal, "entry"), registry, "entry", Mock(),
         qualification=qualification, clock=clock, receipt_absent=absent, refresh_evidence=refresh,
         registry_remove=remove, lifecycle_ok=Mock(return_value=True), after_removal=Mock(),
+        platform_absent=Mock(return_value=True),
     )
     poll = Mock(continuity=0)
     poll.evidence.return_value = SOURCE
@@ -83,9 +84,9 @@ def test_fresh_read_after_intent_then_remove_persist_and_reload():
     rt.refresh_evidence.side_effect = refresh
     rt.registry_remove.side_effect = remove
     rt.persistence.async_save.side_effect = save
-    rt.after_removal.side_effect = lambda: events.append("reload")
+    rt.after_removal.side_effect = lambda plan: events.append("evict")
     run(rt.async_observe(poll))
-    assert events == ["refresh", "remove", "save", "reload"]
+    assert events == ["refresh", "remove", "save", "evict"]
     assert journal.data == {} and rt.status == "removal_committed"
     assert rt.is_discovery_excluded(MAC)
     assert rt.engine.diagnostics.cleaned_clients == 1

@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import TPLinkRouterCoordinator
 from .cleanup_discovery import client_discovery_allowed
+from .cleanup_platforms import register_client_cache
 from .entity_ids import TPLinkStableObjectIdMixin
 from .utils import allowlist_macs, blocked_switch_allowed, normalized_macs
 
@@ -23,6 +24,7 @@ def setup_blocked_device_entities(
 ) -> None:
     """Blocked clients are often missing from the online list, so both sources are used."""
     tracked: dict[str, TPLinkBlockedDeviceSwitch] = {}
+    register_client_cache(coordinator, entry, tracked)
     unique_id_prefix = f"{coordinator.unique_id}_{DOMAIN}_blocked_"
 
     @callback
