@@ -107,6 +107,7 @@ LTE serving cell, when "Include LTE serving cells sensors" is on (routers with `
 - Active Bands
 - LTE Anchor Band, E-ARFCN, RSRP, RSRQ; DL bandwidth and frequency where the router reports them
 - LTE Anchor PCI and Cell ID (decimal ECI: eNodeB ID Ã— 256 + cell). Unavailable when the library does not fill `pci` / `cell_id`
+- NR PCI and Cell ID (NCI). Unavailable when the library does not fill `pci` / `cell_id`
 - 5G NR and LTE CA cell sensors
 
 ### Binary Sensors
@@ -377,7 +378,7 @@ If login still fails after that, the library may not support this firmware yet â
 - Archer AX1800 v1.20
 - Archer AX20 (v1.0, v3.0)
 - Archer AX21 (v1.20, v3.0, v4.6)
-- Archer AX23 (v1.0, v1.2)
+- Archer AX23 (v1.0, v1.2, v2.0)
 - Archer AX3000 V1
 - Archer AX50 v1.0
 - Archer AX53 (v1.0, v2)
