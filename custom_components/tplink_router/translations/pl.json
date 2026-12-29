@@ -528,7 +528,8 @@
       "removed": "Usunięto {count} urządzeń z Home Assistant.",
       "no_removal": "Nie usunięto żadnego urządzenia z Home Assistant.",
       "incomplete": "Nie można zakończyć czyszczenia. Sprawdź diagnostykę. Stan: {status}.",
-      "observations": "Zgłoszone online: {online}; nieaktywne: {inactive}; nieaktywne lokalne MAC: {local_inactive}."
+      "observations": "Zgłoszone online: {online}; nieaktywne: {inactive}; nieaktywne lokalne MAC: {local_inactive}.",
+      "indicative": "Orientacyjna symulacja usunięcia {count} urządzeń. Kolejne {waiting} urządzeń nie przekroczyło ustawionego czasu. Przy założeniu pełnej listy klientów online i braku niewykrytych zabezpieczeń. Bez rzeczywistego usuwania."
     }
   }
 }

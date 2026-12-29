@@ -5,7 +5,7 @@ from time import monotonic
 
 from .cleanup_observation import build_observation
 from .cleanup_removal import prepare_removal
-from .cleanup_preview import setup_router_mac, summarize_capture, summarize_registry_comparison
+from .cleanup_preview import FieldSimulation, setup_router_mac, summarize_capture, summarize_registry_comparison
 from .cleanup_manual import CleanupRequestError
 from .cleanup_feedback import CleanupReport, create_cleanup_notifier
 from .client_cleanup import CleanupDiagnostics, CleanupOptions
@@ -38,7 +38,8 @@ class CleanupRuntime:
                  *, qualification=CleanupQualification(), clock=monotonic,
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
                  registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None,
-                 field_preview=False, automatic_enabled=False, notifier=None, preview_registry=None):
+                 field_preview=False, automatic_enabled=False, notifier=None, preview_registry=None,
+                 field_simulation=None):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -68,6 +69,7 @@ class CleanupRuntime:
         self.requested_simulation = True
         self.field_preview = field_preview
         self.preview_registry = preview_registry
+        self.field_simulation = field_simulation
         self.automatic_enabled = automatic_enabled
         self._manual_task = None
         self._manual_report = None
@@ -155,6 +157,8 @@ class CleanupRuntime:
 
     def invalidate(self):
         self.engine.invalidate()
+        if self.field_simulation is not None:
+            self.field_simulation.invalidate()
         self._online_qualified = False
         self.preview = None
         self.evaluation = None
@@ -304,6 +308,8 @@ class CleanupRuntime:
             self.engine.options.simulation, self.status, candidates,
             int(self.status == "removal_committed"), preview.get("reported_online"),
             preview.get("reported_inactive"), preview.get("reported_local_mac_inactive"),
+            (preview.get("indicative_simulation") or {}).get("candidates"),
+            (preview.get("indicative_simulation") or {}).get("waiting"),
         )
 
     def notify_report(self, report):
@@ -338,18 +344,28 @@ class CleanupRuntime:
             return
         try:
             if self.field_preview and not self.qualification.status:
-                self.invalidate()
+                self.engine.invalidate()
+                self.evaluation = None
+                self._online_qualified = False
                 raw = poll.evidence(
                     qualified=True, qualified_protections=frozenset({"mesh", "reservations", "blocked"})
                 )
                 self.preview = summarize_capture(raw)
                 if self.preview_registry is not None:
                     comparison = {"status": "unavailable"}
+                    indicative = {"status": "unavailable"}
                     if raw.status_reliable is True:
                         try:
-                            comparison = summarize_registry_comparison(raw, self.preview_registry(), self.entry_id)
+                            registry = self.preview_registry()
+                            comparison = summarize_registry_comparison(raw, registry, self.entry_id)
+                            if self.field_simulation is not None:
+                                indicative = self.field_simulation.observe(raw, registry, self.entry_id, self.clock())
                         except Exception:
                             self.logger.warning("TP-Link registry comparison unavailable")
+                    if self.field_simulation is not None:
+                        if indicative["status"] != "indicative":
+                            self.field_simulation.invalidate()
+                        self.preview["indicative_simulation"] = indicative
                     self.preview["registry_comparison"] = comparison
                 self.status = "unqualified_observation"
                 return
@@ -438,7 +454,8 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         if coordinator is not None else None, platform_absent=platform_absent, field_preview=True,
         automatic_enabled=entry.data.get(CONF_CLEANUP_AUTOMATIC, False),
         notifier=await create_cleanup_notifier(hass, entry.entry_id, logger),
-        preview_registry=lambda: registry.read_evidence(entry.entry_id, router_mac, keys),
+        preview_registry=lambda: registry.read_evidence(entry.entry_id, router_mac, keys, references=references),
+        field_simulation=FieldSimulation(engine.options, max_gap_seconds),
     )
     runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()

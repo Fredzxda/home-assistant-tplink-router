@@ -11,6 +11,8 @@ class CleanupReport:
     online: int | None = None
     inactive: int | None = None
     local_inactive: int | None = None
+    indicative_candidates: int | None = None
+    indicative_waiting: int | None = None
 
 
 DEFAULT_MESSAGES = {
@@ -18,6 +20,9 @@ DEFAULT_MESSAGES = {
     "simulation": "Simulation of removal of {count} devices. No actual deletion.",
     "simulation_unknown": ("Cleanup simulation: the number of eligible devices could not be determined. "
                            "No actual deletion."),
+    "indicative": ("Indicative simulation of removal of {count} device(s). "
+                   "{waiting} additional device(s) below the configured delay. "
+                   "Assuming complete online coverage and no undetected protections. No actual deletion."),
     "removed": "{count} device(s) removed from Home Assistant.",
     "no_removal": "No device removed from Home Assistant.",
     "incomplete": "Cleanup could not be completed. Review the diagnostics. Status: {status}.",
@@ -35,7 +40,9 @@ def format_report(report, messages=None):
         except (KeyError, ValueError, IndexError):
             return DEFAULT_MESSAGES[key].format(**kwargs)
 
-    if report.simulation:
+    if report.simulation and report.candidates is None and report.indicative_candidates is not None:
+        body = render("indicative", count=report.indicative_candidates, waiting=report.indicative_waiting)
+    elif report.simulation:
         body = (render("simulation", count=report.candidates) if report.candidates is not None
                 else render("simulation_unknown"))
     elif report.status == "removal_committed":

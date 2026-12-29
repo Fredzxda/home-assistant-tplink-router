@@ -93,3 +93,48 @@ def summarize_registry_comparison(source, registry, entry_id):
         "missing_local_mac_without_observed_veto": len(missing - vetoed),
         "unknown_protection_sources": unknown_sources,
     }
+
+
+class FieldSimulation:
+    """Independent, memory-only what-if calculation; never grants deletion authority."""
+
+    def __init__(self, options, max_gap_seconds):
+        from dataclasses import replace
+
+        from .client_cleanup import CleanupEngine
+
+        self._engine = CleanupEngine(
+            replace(options, simulation=True, rule2=False), max_gap_seconds=max_gap_seconds,
+        )
+
+    def invalidate(self):
+        self._engine.invalidate()
+
+    def observe(self, source, registry, entry_id, now):
+        from dataclasses import replace
+
+        from .cleanup_observation import build_observation
+
+        comparison = summarize_registry_comparison(source, registry, entry_id)
+        if (comparison["status"] != "unqualified" or comparison["unknown_protection_sources"]
+                or not source.online):
+            self.invalidate()
+            return {"status": "unavailable"}
+        # Only simulate absent-as-offline and absence of an observed customization/reference veto.
+        # Unknown ownership, client type or mesh identity remain unknown. No production state is modified.
+        clients = tuple(replace(client, customized=False if client.customized is None else client.customized,
+                                referenced=False if client.referenced is None else client.referenced)
+                        for client in registry.clients
+                        if any(e.startswith("device_tracker.") for e in client.entity_ids))
+        evidence = build_observation(replace(source, online_coverage_qualified=True),
+                                     replace(registry, clients=clients), entry_id=entry_id)
+        evaluation = self._engine.observe(evidence.observation, now=now)
+        if evaluation.status != "ok":
+            return {"status": "unavailable"}
+        return {
+            "status": "indicative",
+            "candidates": sum(d.candidate for d in evaluation.decisions),
+            "waiting": sum(d.reason == "threshold_not_exceeded" for d in evaluation.decisions),
+            "longest_seconds": int(max((d.offline_seconds for d in evaluation.decisions if
+                                        d.candidate or d.reason == "threshold_not_exceeded"), default=0)),
+        }

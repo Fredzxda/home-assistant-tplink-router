@@ -528,7 +528,8 @@
       "removed": "Home Assistantから {count} 台のデバイスを削除しました。",
       "no_removal": "Home Assistantから削除されたデバイスはありません。",
       "incomplete": "整理を完了できませんでした。診断を確認してください。状態：{status}。",
-      "observations": "報告されたオンライン：{online}、非アクティブ：{inactive}、非アクティブなローカルMAC：{local_inactive}。"
+      "observations": "報告されたオンライン：{online}、非アクティブ：{inactive}、非アクティブなローカルMAC：{local_inactive}。",
+      "indicative": "{count} 台のデバイス削除の参考シミュレーションです。ほかの {waiting} 台はまだ設定時間を超えていません。オンラインクライアントの一覧が完全で、未検出の保護がないと仮定しています。実際の削除はありません。"
     }
   }
 }

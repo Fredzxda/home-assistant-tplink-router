@@ -528,7 +528,8 @@
       "removed": "{count} enheter togs bort från Home Assistant.",
       "no_removal": "Ingen enhet togs bort från Home Assistant.",
       "incomplete": "Rensningen kunde inte slutföras. Kontrollera diagnostiken. Status: {status}.",
-      "observations": "Rapporterade online: {online}; inaktiva: {inactive}; inaktiva lokala MAC-adresser: {local_inactive}."
+      "observations": "Rapporterade online: {online}; inaktiva: {inactive}; inaktiva lokala MAC-adresser: {local_inactive}.",
+      "indicative": "Indikativ simulering av borttagning av {count} enheter. Ytterligare {waiting} enheter har ännu inte passerat den inställda tidsgränsen. Förutsätter en komplett lista över anslutna klienter och inga oupptäckta skydd. Ingen faktisk borttagning."
     }
   }
 }

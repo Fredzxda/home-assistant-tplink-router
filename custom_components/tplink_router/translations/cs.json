@@ -528,7 +528,8 @@
       "removed": "Z Home Assistantu odstraněno {count} zařízení.",
       "no_removal": "Z Home Assistantu nebylo odstraněno žádné zařízení.",
       "incomplete": "Čištění nebylo dokončeno. Zkontrolujte diagnostiku. Stav: {status}.",
-      "observations": "Hlášeno online: {online}; neaktivní: {inactive}; neaktivní lokální MAC: {local_inactive}."
+      "observations": "Hlášeno online: {online}; neaktivní: {inactive}; neaktivní lokální MAC: {local_inactive}.",
+      "indicative": "Orientační simulace odstranění {count} zařízení. Dalších {waiting} zařízení zatím nepřekročilo nastavenou dobu. Za předpokladu úplného seznamu připojených klientů a absence nezjištěných ochran. Žádné skutečné odstranění."
     }
   }
 }

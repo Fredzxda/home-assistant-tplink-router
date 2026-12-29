@@ -528,7 +528,8 @@
       "removed": "{count} gailu ezabatu dira Home Assistant-etik.",
       "no_removal": "Ez da gailurik ezabatu Home Assistant-etik.",
       "incomplete": "Ezin izan da garbiketa osatu. Begiratu diagnostikoak. Egoera: {status}.",
-      "observations": "Konektatuta jakinarazitakoak: {online}; inaktiboak: {inactive}; MAC lokal inaktiboak: {local_inactive}."
+      "observations": "Konektatuta jakinarazitakoak: {online}; inaktiboak: {inactive}; MAC lokal inaktiboak: {local_inactive}.",
+      "indicative": "{count} gailu ezabatzearen simulazio orientagarria. Beste {waiting} gailuk ez dute konfiguratutako epea gainditu. Konektatutako bezeroen zerrenda osoa eta detektatu gabeko babesik ez dagoela suposatuta. Ez da benetako ezabaketarik egin."
     }
   }
 }

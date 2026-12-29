@@ -123,11 +123,24 @@ def _client_entity(entity, entry_id, mac, wifi_keys):
         return False
 
 
+def _custom_options(entity):
+    options = entity.options
+    if not options:
+        return False
+    # Core stores the default non-exposure of diagnostic/config entities and trackers.
+    if (entity.entity_category is not None or entity.domain == "device_tracker"):
+        conversation = options.get("conversation")
+        if (set(options) == {"conversation"} and conversation is not None
+                and set(conversation) == {"should_expose"} and conversation["should_expose"] is False):
+            return False
+    return True
+
+
 def _customized(device, entries):
     if device.name_by_user or device.area_id or device.labels or device.disabled_by == "user":
         return True
     return any(item.name or item.icon or item.area_id or item.labels or item.aliases or item.categories
-               or item.options or item.disabled_by == "user" or item.hidden_by == "user"
+               or _custom_options(item) or item.disabled_by == "user" or item.hidden_by == "user"
                for item in entries)
 
 

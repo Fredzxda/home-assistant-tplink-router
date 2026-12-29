@@ -528,7 +528,8 @@
       "removed": "Home Assistant'tan {count} cihaz kaldırıldı.",
       "no_removal": "Home Assistant'tan hiçbir cihaz kaldırılmadı.",
       "incomplete": "Temizlik tamamlanamadı. Tanılama bilgilerini inceleyin. Durum: {status}.",
-      "observations": "Çevrimiçi bildirilen: {online}; etkin olmayan: {inactive}; etkin olmayan yerel MAC: {local_inactive}."
+      "observations": "Çevrimiçi bildirilen: {online}; etkin olmayan: {inactive}; etkin olmayan yerel MAC: {local_inactive}.",
+      "indicative": "{count} cihazın kaldırılması için tahmini simülasyon. Diğer {waiting} cihaz henüz yapılandırılmış süreyi aşmadı. Çevrimiçi istemci listesinin eksiksiz olduğu ve tespit edilmemiş koruma bulunmadığı varsayılmıştır. Gerçek kaldırma yapılmadı."
     }
   }
 }

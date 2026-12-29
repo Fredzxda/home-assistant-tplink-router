@@ -528,7 +528,8 @@
       "removed": "{count} appareil(s) supprimé(s) de Home Assistant.",
       "no_removal": "Aucun appareil supprimé de Home Assistant.",
       "incomplete": "Le nettoyage n’a pas pu être mené à terme. Consultez les diagnostics. État : {status}.",
-      "observations": "Clients déclarés connectés : {online} ; clients déclarés inactifs : {inactive} ; MAC locales inactives : {local_inactive}."
+      "observations": "Clients déclarés connectés : {online} ; clients déclarés inactifs : {inactive} ; MAC locales inactives : {local_inactive}.",
+      "indicative": "Simulation indicative de la suppression de {count} appareil(s). {waiting} autre(s) appareil(s) n’ont pas encore dépassé le délai configuré. Sous réserve d’une liste de clients connectés complète et de l’absence de protections non détectées. Aucune suppression réelle."
     }
   }
 }

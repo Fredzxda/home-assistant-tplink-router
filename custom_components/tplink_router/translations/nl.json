@@ -528,7 +528,8 @@
       "removed": "{count} apparaat/apparaten verwijderd uit Home Assistant.",
       "no_removal": "Geen apparaat verwijderd uit Home Assistant.",
       "incomplete": "Opruimen kon niet worden voltooid. Bekijk de diagnostiek. Status: {status}.",
-      "observations": "Gemeld online: {online}; inactief: {inactive}; inactieve lokale MAC-adressen: {local_inactive}."
+      "observations": "Gemeld online: {online}; inactief: {inactive}; inactieve lokale MAC-adressen: {local_inactive}.",
+      "indicative": "Indicatieve simulatie van verwijdering van {count} apparaten. Nog {waiting} apparaten hebben de ingestelde termijn niet overschreden. Uitgaande van een volledige lijst online clients en geen ongedetecteerde beveiligingen. Geen daadwerkelijke verwijdering."
     }
   }
 }

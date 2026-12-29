@@ -528,7 +528,8 @@
       "removed": "{count} dispositivo(s) removido(s) do Home Assistant.",
       "no_removal": "Nenhum dispositivo removido do Home Assistant.",
       "incomplete": "Não foi possível concluir a limpeza. Consulte o diagnóstico. Estado: {status}.",
-      "observations": "Declarados online: {online}; inativos: {inactive}; MAC locais inativos: {local_inactive}."
+      "observations": "Declarados online: {online}; inativos: {inactive}; MAC locais inativos: {local_inactive}.",
+      "indicative": "Simulação indicativa da remoção de {count} dispositivos. Outros {waiting} dispositivos ainda não excederam o prazo configurado. Pressupõe uma lista completa de clientes ligados e nenhuma proteção não detetada. Nenhuma remoção real."
     }
   }
 }
