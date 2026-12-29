@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from time import monotonic
 
 from .cleanup_observation import build_observation
+from .cleanup_field_trial import load_local_trial
 from .cleanup_removal import prepare_removal
 from .cleanup_preview import FieldSimulation, setup_router_mac, summarize_capture, summarize_registry_comparison
 from .cleanup_manual import CleanupRequestError
@@ -39,7 +40,7 @@ class CleanupRuntime:
                  exclusions_clear=None, receipt_absent=None, refresh_evidence=None,
                  registry_remove=None, lifecycle_ok=None, after_removal=None, platform_absent=None,
                  field_preview=False, automatic_enabled=False, notifier=None, preview_registry=None,
-                 field_simulation=None):
+                 field_simulation=None, field_trial=None):
         self.engine = engine
         self.persistence = persistence
         self.transaction = transaction
@@ -70,6 +71,7 @@ class CleanupRuntime:
         self.field_preview = field_preview
         self.preview_registry = preview_registry
         self.field_simulation = field_simulation
+        self.field_trial = field_trial if field_trial is not None and field_trial.entry_id == entry_id else None
         self.automatic_enabled = automatic_enabled
         self._manual_task = None
         self._manual_report = None
@@ -139,10 +141,11 @@ class CleanupRuntime:
 
     def is_discovery_excluded(self, mac):
         """Use durable exclusions plus the in-flight transaction hold."""
-        if self.qualification.discovery is not True:
-            return False
         try:
             identity = canonical_mac(mac)
+            if self.qualification.discovery is not True and (
+                    self.field_trial is None or identity != self.field_trial.mac):
+                return False
             return self.is_discovery_held(identity) or identity in self._saved_exclusions[0]
         except ValueError:
             return False
@@ -210,18 +213,34 @@ class CleanupRuntime:
     def _live_ready(self, poll):
         options = self.engine.options
         qualification = self.qualification
+        if self.field_trial is not None:
+            authorized = self.field_trial.execution_allowed(
+                options, requested_simulation=self.requested_simulation, automatic_enabled=self.automatic_enabled,
+                manual_request=self.manual_request_active, cleaned=self._saved_exclusions[1],
+            )
+        else:
+            authorized = ((self.automatic_enabled is True or self.manual_request_active)
+                          and options.rule1 is True and options.simulation is False
+                          and qualification.live is True and qualification.discovery is True
+                          and qualification.status is True
+                          and {"mesh", "reservations", "blocked"} <= qualification.protections)
         return (
             not self._blocked and self._discovery_ready and self._generation == poll.continuity
-            and (self.automatic_enabled is True or self.manual_request_active)
-            and options.rule1 is True and options.simulation is False
-            and qualification.live is True and qualification.discovery is True
-            and qualification.status is True
-            and {"mesh", "reservations", "blocked"} <= qualification.protections
+            and authorized
             and all(callable(callback) for callback in (
                 self.refresh_evidence, self.registry_remove, self.receipt_absent,
                 self.lifecycle_ok, self.after_removal, self.platform_absent,
             )) and self.lifecycle_ok() is True
         )
+
+    def _build_evidence(self, source):
+        registry = self.read_registry()
+        if self.field_trial is not None:
+            return self.field_trial.evidence(source, registry)
+        return build_observation(source, registry, entry_id=self.entry_id)
+
+    def _plan_allowed(self, plan):
+        return plan is not None and (self.field_trial is None or self.field_trial.matches(plan))
 
     async def _remove_one(self, poll, source, before, result, observed_at):
         """One candidate per normal poll; fresh session after the durable intent."""
@@ -231,7 +250,7 @@ class CleanupRuntime:
             if not decision.live_candidate:
                 continue
             plan = prepare_removal(decision, self.engine, before, before, entry_id=self.entry_id)
-            if plan is not None:
+            if self._plan_allowed(plan):
                 break
         else:
             return
@@ -239,16 +258,18 @@ class CleanupRuntime:
         current = source
         started = observed_at
         qualification = self.qualification
+        trial = self.field_trial
 
         def still_valid():
-            return (self._live_ready(poll) and self.qualification == qualification
+            return (self._live_ready(poll) and self.qualification == qualification and self.field_trial == trial
                     and 0 <= self.clock() - started <= self.engine.max_gap_seconds)
 
         def revalidate():
             if not still_valid():
                 return None
-            fresh = build_observation(current, self.read_registry(), entry_id=self.entry_id)
-            return prepare_removal(decision, self.engine, before, fresh, entry_id=self.entry_id)
+            fresh = self._build_evidence(current)
+            target = prepare_removal(decision, self.engine, before, fresh, entry_id=self.entry_id)
+            return target if self._plan_allowed(target) else None
 
         async def refresh():
             nonlocal current
@@ -265,6 +286,8 @@ class CleanupRuntime:
 
         def remove(target):
             nonlocal mutation_started
+            if not still_valid() or not self._plan_allowed(target):
+                raise ValueError("Cleanup authorization changed before mutation")
             mutation_started = True
             self.registry_remove(target)
 
@@ -298,6 +321,8 @@ class CleanupRuntime:
         self._inflight_mac = None
         self.evaluation = None
         self.status = "removal_committed"
+        if self.field_trial is not None and self.preview is not None:
+            self.preview["targeted_trial"]["consumed"] = True
 
     def report(self):
         preview = self.preview or {}
@@ -343,7 +368,7 @@ class CleanupRuntime:
             self.status = "disabled"
             return
         try:
-            if self.field_preview and not self.qualification.status:
+            if self.field_trial is None and self.field_preview and not self.qualification.status:
                 self.engine.invalidate()
                 self.evaluation = None
                 self._online_qualified = False
@@ -369,21 +394,39 @@ class CleanupRuntime:
                     self.preview["registry_comparison"] = comparison
                 self.status = "unqualified_observation"
                 return
-            source = poll.evidence(
-                qualified=self.qualification.status,
-                online_coverage_qualified=self.qualification.online_coverage,
-                qualified_protections=self.qualification.protections,
-            )
+            if self.field_trial is not None:
+                source = poll.evidence(
+                    qualified=True, qualified_protections=frozenset({"mesh", "reservations", "blocked"}),
+                )
+            else:
+                source = poll.evidence(
+                    qualified=self.qualification.status,
+                    online_coverage_qualified=self.qualification.online_coverage,
+                    qualified_protections=self.qualification.protections,
+                )
             if source.status_reliable is not True:
                 self.invalidate()
                 self.status = "unqualified_observation"
                 return
-            evidence = build_observation(source, self.read_registry(), entry_id=self.entry_id)
+            evidence = self._build_evidence(source)
             now = self.clock()
             self._online_qualified = False
             result = self.engine.observe(evidence.observation, now=now)
             self.status = result.status
             self.evaluation = result
+            if self.field_trial is not None:
+                decision = next((d for d in result.decisions if d.mac == self.field_trial.mac), None)
+                self.preview = summarize_capture(source)
+                self.preview["targeted_trial"] = {
+                    "status": result.status, "target_mac": self.field_trial.mac,
+                    "target_online": (self.field_trial.mac in evidence.observation.online
+                                      if evidence.observation.reliable else None),
+                    "witness_online": self.field_trial.witness_mac in source.online,
+                    "decision": decision.reason if decision else None,
+                    "offline_seconds": int(decision.offline_seconds) if decision else None,
+                    "consumed": self.field_trial.mac in self._saved_exclusions[1],
+                    "manual_only": True,
+                }
             exclusions = self._exclusions()
             if exclusions != self._saved_exclusions or now - self._last_save >= 300:
                 await self.persistence.async_save(self.engine)
@@ -392,8 +435,12 @@ class CleanupRuntime:
             if self._generation != poll.continuity:
                 self.invalidate()
             else:
-                self._online_qualified = (getattr(source, "online_coverage_qualified", False) is True
-                                          and result.status == "ok")
+                self._online_qualified = (result.status == "ok" and (
+                    getattr(source, "online_coverage_qualified", False) is True if self.field_trial is None
+                    else set(self._saved_exclusions[0]) <= {self.field_trial.mac}
+                    and (self.field_trial.mac in evidence.observation.online
+                         or self.field_trial.witness_mac in source.online)
+                ))
                 await self._remove_one(poll, source, evidence, result, now)
         except Exception:
             self._block("observation_or_storage_error")
@@ -422,8 +469,12 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
     from .client_cleanup_store import create_cleanup_persistence
     from .device_tracker import _wifi_sensor_keys
 
+    trial = await hass.async_add_executor_job(load_local_trial, entry.entry_id, logger)
+    options = cleanup_options(entry.data)
+    if trial is not None and entry.data.get(CONF_CLEANUP_SIMULATION, True) is False:
+        options = replace(options, simulation=False)
     persistence = create_cleanup_persistence(hass, entry.entry_id)
-    engine = await persistence.async_load(cleanup_options(entry.data), max_gap_seconds=max_gap_seconds)
+    engine = await persistence.async_load(options, max_gap_seconds=max_gap_seconds)
     transaction = create_removal_transaction(hass, entry.entry_id)
     registry = create_registry_deletion(hass)
     keys = _wifi_sensor_keys()
@@ -456,7 +507,7 @@ async def create_cleanup_runtime(hass, entry, logger, *, max_gap_seconds, coordi
         automatic_enabled=entry.data.get(CONF_CLEANUP_AUTOMATIC, False),
         notifier=await create_cleanup_notifier(hass, entry.entry_id, logger),
         preview_registry=lambda: registry.read_evidence(entry.entry_id, router_mac, keys, references=references),
-        field_simulation=FieldSimulation(engine.options, max_gap_seconds),
+        field_simulation=FieldSimulation(engine.options, max_gap_seconds), field_trial=trial,
     )
     runtime.requested_simulation = entry.data.get(CONF_CLEANUP_SIMULATION, True)
     await runtime.async_start()

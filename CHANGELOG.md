@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.9: add a local, opt-in single-identity manual-only live field trial, using the existing journalled cleanup path and a hardware-MAC witness. General cleanup qualification remains closed.
+
 - Development build 2.55.0-dev.8: recognize legacy clients with a sole matching canonical TP-Link MAC identifier; reuse the strict client identity check before registry removal and check identifier collisions. Simulation and live qualification unchanged.
 
 - Development build 2.55.0-dev.7: ignore the sole Core-generated computed-name alias when checking for positive customization vetoes; preserve real aliases and all other protections.

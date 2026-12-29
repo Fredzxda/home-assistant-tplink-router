@@ -5,3 +5,6 @@ venv
 .DS_Store
 __pycache__/
 .venv
+
+# Local, explicit development-only single-client cleanup permit
+custom_components/tplink_router/cleanup_trial_scope.json
