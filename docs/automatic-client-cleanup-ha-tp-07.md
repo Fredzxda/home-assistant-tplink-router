@@ -23,3 +23,9 @@ GitHub Actions run 52809770398 at commit 08dc63f: 95 passed in 0.11 s (Python 3.
 ## HA-TP-07c.3 — Journal compatibility
 
 Static comparison: dev.13 and official PendingRemoval/RemovalTransaction retain the same wire format, state transitions and HA Store version/key. Added 13 explicit legacy-format and recovery cases, and enabled the existing official registry/runtime suites in the persistent isolated runner. Results pending CI. No operational source change, no deployment.
+
+GitHub Actions run 52810455682 at bc5868b: 389 passed in 0.79 s. Includes isolated official registry/runtime suites and legacy journal compatibility cases. Hassfest passed; HACS failed only on fork settings (issues disabled, topics absent). HA-TP-07c.3/c.4 synthetic qualification passed; actual installation storage and runtime remain unverified.
+
+## HA-TP-07c.5 — Full regression
+
+Enabled the existing full upstream Tests workflow on the development branch, retaining Python 3.14, pip cache and pinned requirements. Added a 20-minute job limit and manual dispatch. This run exercises the actual integration initializer and full suite rather than the isolated namespace harness. No production changes or deployment. Results pending.
