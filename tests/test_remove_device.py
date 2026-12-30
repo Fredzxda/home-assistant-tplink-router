@@ -2,6 +2,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from freezegun.api import FrozenDateTimeFactory
 
 from homeassistant.config_entries import ConfigEntryState
@@ -28,7 +29,7 @@ OTHER_STALE_MAC = "AA-BB-CC-00-00-04"
 
 
 def _coordinator(devices=(ONLINE_MAC,), mesh_nodes=(ROUTER_MAC, SATELLITE_MAC), blocked=(BLOCKED_MAC,),
-                 status=True):
+                 status=True, reservations=None):
     def macs(values):
         return None if values is None else [SimpleNamespace(macaddr=mac) for mac in values]
 
@@ -37,6 +38,7 @@ def _coordinator(devices=(ONLINE_MAC,), mesh_nodes=(ROUTER_MAC, SATELLITE_MAC), 
         status=SimpleNamespace(lan_macaddr=ROUTER_MAC, devices=macs(devices)) if status else None,
         mesh_nodes=macs(mesh_nodes),
         blocked_devices=macs(blocked),
+        reservations=macs(reservations),
         removal_reload_unsub=None,
     )
 
@@ -164,6 +166,53 @@ async def test_refuses_blocked_client(hass):
     assert await async_remove_config_entry_device(hass, entry, _client_device(hass, entry, BLOCKED_MAC)) is False
 
 
+
+@pytest.mark.parametrize("reservation_mac", [STALE_MAC, "aa:bb:cc:00:00:03", "AABBCC000003"])
+async def test_refuses_offline_client_with_dhcp_reservation(hass, reservation_mac):
+    coordinator = _coordinator(reservations=[reservation_mac])
+    entry = _add_entry(hass, coordinator)
+    assert await async_remove_config_entry_device(hass, entry, _client_device(hass, entry, STALE_MAC)) is False
+    assert coordinator.removal_reload_unsub is None
+
+
+async def test_refuses_reserved_client_known_only_by_identifier(hass):
+    coordinator = _coordinator(reservations=[STALE_MAC])
+    entry = _add_entry(hass, coordinator)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, STALE_MAC)}
+    )
+    assert await async_remove_config_entry_device(hass, entry, device) is False
+    assert coordinator.removal_reload_unsub is None
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_known_reservation_protects_even_when_client_or_poll_unavailable(hass, enabled):
+    coordinator = _coordinator(status=False, reservations=[STALE_MAC])
+    coordinator.support_dhcp_reservations = enabled
+    coordinator.reservations[0].enable = enabled
+    entry = _add_entry(hass, coordinator)
+    assert await async_remove_config_entry_device(hass, entry, _client_device(hass, entry, STALE_MAC)) is False
+    assert coordinator.removal_reload_unsub is None
+
+
+@pytest.mark.parametrize("reservations", [None, [], [OTHER_STALE_MAC], [None, "invalid"]])
+async def test_allows_unreserved_client_when_no_known_matching_reservation(hass, reservations):
+    coordinator = _coordinator(reservations=reservations)
+    entry = _add_entry(hass, coordinator)
+    assert await async_remove_config_entry_device(hass, entry, _client_device(hass, entry, STALE_MAC)) is True
+    _cancel_pending_reload(coordinator)
+
+
+async def test_allows_client_after_reservation_removed(hass):
+    coordinator = _coordinator(reservations=[STALE_MAC])
+    entry = _add_entry(hass, coordinator)
+    device = _client_device(hass, entry, STALE_MAC)
+    assert await async_remove_config_entry_device(hass, entry, device) is False
+    coordinator.reservations = []
+    assert await async_remove_config_entry_device(hass, entry, device) is True
+    _cancel_pending_reload(coordinator)
+
+
 async def test_refuses_device_without_mac(hass):
     entry = _add_entry(hass, _coordinator())
     device = dr.async_get(hass).async_get_or_create(
@@ -256,7 +305,7 @@ async def test_delete_through_device_registry_websocket(
     hass, hass_ws_client, freezer: FrozenDateTimeFactory, enable_custom_integrations
 ):
     """End to end: the device page's Delete calls into the integration."""
-    coordinator = _coordinator()
+    coordinator = _coordinator(reservations=[OTHER_STALE_MAC])
     coordinator.async_stop = AsyncMock()
     entry = MockConfigEntry(domain=DOMAIN, entry_id=ENTRY_ID, unique_id=ROUTER_MAC.lower(), title="Archer BE600")
     entry.add_to_hass(hass)
@@ -267,6 +316,7 @@ async def test_delete_through_device_registry_websocket(
         assert await async_setup_component(hass, "config", {})
         stale = _client_device(hass, entry, STALE_MAC)
         online = _client_device(hass, entry, ONLINE_MAC)
+        reserved = _client_device(hass, entry, OTHER_STALE_MAC)
         client = await hass_ws_client(hass)
 
         with patch.object(hass.config_entries, "async_schedule_reload") as reload:
@@ -280,6 +330,14 @@ async def test_delete_through_device_registry_websocket(
             await client.send_json_auto_id({
                 "type": "config/device_registry/remove_config_entry",
                 "config_entry_id": entry.entry_id,
+                "device_id": reserved.id,
+            })
+            reserved_refused = await client.receive_json()
+            reload.assert_not_called()
+
+            await client.send_json_auto_id({
+                "type": "config/device_registry/remove_config_entry",
+                "config_entry_id": entry.entry_id,
                 "device_id": stale.id,
             })
             removed = await client.receive_json()
@@ -287,8 +345,10 @@ async def test_delete_through_device_registry_websocket(
             await _advance(hass, freezer, REMOVAL_RELOAD_DELAY + 1)
 
     assert refused["success"] is False
+    assert reserved_refused["success"] is False
     assert removed["success"] is True
     devices = dr.async_get(hass)
     assert devices.async_get(stale.id) is None
     assert devices.async_get(online.id) is not None
+    assert devices.async_get(reserved.id) is not None
     reload.assert_called_once_with(ENTRY_ID)

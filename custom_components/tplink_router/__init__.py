@@ -48,7 +48,7 @@ from .cleanup_runtime import (
     async_cleanup_update_only, cleanup_entry_metadata, create_cleanup_runtime,
 )
 from .cleanup_registry import create_removal_transaction
-from .client_cleanup import create_cleanup_persistence
+from .client_cleanup import canonical_mac, create_cleanup_persistence
 from .device_tracker import MESH_ID_MARKER, async_prune_unlisted_clients, resolve_via_device_id
 from .utils import validate_ipv4_address, validate_mac_address, is_retryable_error
 from .wifi_password import async_remove_change_store, collect_wifi_passwords
@@ -449,8 +449,9 @@ def _protected_macs(coordinator: TPLinkRouterCoordinator, config_entry: ConfigEn
 
     The router, its mesh nodes, clients the router currently reports (they would be
     re-created on the next poll) and blocked clients (deleting their switch would
-    leave no way to unblock them from Home Assistant). The entry's unique_id is the
-    router's MAC, which keeps the router protected even without a status.
+    leave no way to unblock them from Home Assistant), and clients with a known
+    DHCP reservation. The entry's unique_id is the router's MAC, which keeps the
+    router protected even without a status.
     """
     macs: list[str] = [config_entry.unique_id]
     status = coordinator.status
@@ -459,6 +460,15 @@ def _protected_macs(coordinator: TPLinkRouterCoordinator, config_entry: ConfigEn
         macs.extend(device.macaddr for device in status.devices or [])
     macs.extend(node.macaddr for node in coordinator.mesh_nodes or [])
     macs.extend(device.macaddr for device in coordinator.blocked_devices or [])
+    # Optional reservation reads retain the last successful list on request errors.
+    # Missing/unsupported data alone must not veto an explicit manual deletion.
+    reservations = getattr(coordinator, "reservations", None)
+    if isinstance(reservations, (list, tuple)):
+        for reservation in reservations:
+            try:
+                macs.append(canonical_mac(getattr(reservation, "macaddr", None)))
+            except ValueError:
+                continue
     return {device_registry.format_mac(mac) for mac in macs if mac}
 
 
