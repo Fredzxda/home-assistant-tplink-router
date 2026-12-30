@@ -7,9 +7,9 @@ from homeassistant.const import (
     Platform,
 )
 from datetime import datetime
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.helpers.event import async_call_later
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
@@ -34,6 +34,7 @@ from .const import (
     DEFAULT_OFFLINE_TIMEOUT,
 )
 import logging
+import hashlib
 from .coordinator import (
     TPLinkRouterCoordinator,
     collect_mesh_clients,
@@ -43,12 +44,11 @@ from .coordinator import (
     supports_access_control,
     supports_led_control,
 )
-from .cleanup_runtime import create_cleanup_runtime
-from .cleanup_preferences import (
-    async_cleanup_update_only, cleanup_entry_metadata,
+from .cleanup_runtime import (
+    async_cleanup_update_only, cleanup_entry_metadata, create_cleanup_runtime,
 )
-from .cleanup_transaction import create_removal_transaction
-from .client_cleanup_store import create_cleanup_persistence
+from .cleanup_registry import create_removal_transaction
+from .client_cleanup import create_cleanup_persistence
 from .device_tracker import MESH_ID_MARKER, async_prune_unlisted_clients, resolve_via_device_id
 from .utils import validate_ipv4_address, validate_mac_address, is_retryable_error
 from .wifi_password import async_remove_change_store, collect_wifi_passwords
@@ -97,7 +97,20 @@ UNBLOCK_DEVICE_SCHEMA = vol.Schema(
         vol.Required("mac"): vol.All(cv.string, _vol_mac),
     }
 )
-SERVICES = ("send_sms", "add_reservation", "delete_reservation", "block_device", "unblock_device")
+GET_SMS_SCHEMA = vol.Schema(
+    {
+        vol.Required("device"): cv.string,
+        vol.Optional("unread_only", default=False): cv.boolean,
+    }
+)
+SERVICES = (
+    "send_sms",
+    "get_sms",
+    "add_reservation",
+    "delete_reservation",
+    "block_device",
+    "unblock_device",
+)
 PLATFORMS: list[Platform] = [
     Platform.DEVICE_TRACKER,
     Platform.SENSOR,
@@ -126,7 +139,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     try:
         client_class = entry.data.get(CONF_CLIENT_CLASS)
-        if not client_class:
+        # A stored name that left the library registry cannot be constructed.
+        if not client_class or not TPLinkRouterCoordinator.has_client_class(client_class):
             client = await TPLinkRouterCoordinator.get_client(
                 hass=hass,
                 host=host,
@@ -540,6 +554,14 @@ def get_coordinator_for_device(
             method_name,
         )
         return None
+    # SMS send/read follow the same LTE probe as polling: a client may expose
+    # get_sms while get_lte_status failed, and that router is not an SMS target.
+    if method_name in ("get_sms", "send_sms") and getattr(coordinator, "lte_status", None) is None:
+        _LOGGER.error(
+            'TplinkRouter Integration Exception - This device does not support %s',
+            method_name,
+        )
+        return None
     if method_name in ("add_ipv4_reservation", "delete_ipv4_reservation") and not getattr(
         coordinator, "support_dhcp_reservations", True
     ):
@@ -560,6 +582,48 @@ def get_coordinator_for_device(
 
 
 def register_services(hass: HomeAssistant, coord: TPLinkRouterCoordinator) -> None:
+    if hasattr(coord.router, "get_sms") and coord.lte_status is not None:
+        async def get_sms_service(service: ServiceCall) -> dict[str, list[dict[str, object]]]:
+            coordinator = get_coordinator_for_device(
+                hass, service.data.get("device"), "get_sms"
+            )
+            # A response-only action must not report a successful empty inbox when
+            # the selected router was never read.
+            if coordinator is None:
+                raise ServiceValidationError(
+                    "The selected router is not available or does not support reading SMS"
+                )
+            messages = await coordinator.get_sms(service.data.get("unread_only", False))
+            router_scope = coordinator.unique_id
+            records = []
+            for sms in messages:
+                received_at = sms.received_at.isoformat()
+                # Content fingerprint, not the library SMS.id: MR ids are the
+                # current page position and change after the inbox shifts.
+                # unread is omitted so marking a message read keeps the same id.
+                identity = hashlib.sha256(
+                    f"{router_scope}|{sms.sender}|{received_at}|{sms.content}".encode("utf-8")
+                ).hexdigest()
+                records.append(
+                    {
+                        "message_id": identity,
+                        "sender": sms.sender,
+                        "content": sms.content,
+                        "received_at": received_at,
+                        "unread": sms.unread,
+                    }
+                )
+            return {"messages": records}
+
+        if not hass.services.has_service(DOMAIN, "get_sms"):
+            hass.services.async_register(
+                DOMAIN,
+                "get_sms",
+                get_sms_service,
+                schema=GET_SMS_SCHEMA,
+                supports_response=SupportsResponse.ONLY,
+            )
+
     if hasattr(coord.router, "send_sms") and coord.lte_status is not None:
         async def send_sms_service(service: ServiceCall) -> None:
             coordinator = get_coordinator_for_device(

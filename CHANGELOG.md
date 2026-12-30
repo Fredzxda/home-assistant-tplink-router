@@ -1,35 +1,22 @@
 # Changelog
 
-## [UNRELEASED]
-
-- Development build 2.55.0-dev.13: backport upstream PR #501 review corrections (commit 9c5a72bd5c49ca2618356de1a43fcbf6bc141264). Protect non-default entity IDs; reset offline candidates observed online during any transaction refresh; reconcile persisted exclusions from reliable positive observations even with incomplete unrelated protection reads; recover startup exclusion conflicts without authorizing removal during recovery. Correct test fixtures and document configuration and diagnostic entities. No storage schema change; R2 remains blocked.
-
-- Development build 2.55.0-dev.12: serialize config entry listeners with local cleanup switch setters to avoid eager-listener reload races; retry temporarily missing protection sources and restore late reservation/blocked-client entities; process generalized cleanup candidates in serial batches with one confirmed notification, fresh revalidation per device and the existing observation-age limit. R2 remains blocked.
-
-- Development build 2.55.0-dev.11: use entity IDs for Core person/group/scene reference lookups and retain raw registry UUID checks for automation/script lookups. Actual failed or unknown checks still veto removal.
-
-- Development build 2.55.0-dev.10: opt-in generalized R1 execution under the explicitly accepted observed-absence/static-reference policy; default closed, policy changes re-enable simulation and disable automatic execution, one device per poll, durable exclusion history independent of the former local trial. Semantic coverage is not qualified; R2 remains blocked.
-
-- Development build 2.55.0-dev.9: add a local, opt-in single-identity manual-only live field trial, using the existing journalled cleanup path and a hardware-MAC witness. General cleanup qualification remains closed.
-
-- Development build 2.55.0-dev.8: recognize legacy clients with a sole matching canonical TP-Link MAC identifier; reuse the strict client identity check before registry removal and check identifier collisions. Simulation and live qualification unchanged.
-
-- Development build 2.55.0-dev.7: ignore the sole Core-generated computed-name alias when checking for positive customization vetoes; preserve real aliases and all other protections.
-
-- Development build 2.55.0-dev.6: recognize default conversation non-exposure metadata, provide isolated indicative cleanup simulation with elapsed absence tracking and localized conditional counts. Live qualification remains closed.
-
-- Development build 2.55.0-dev.5: compare observed client MACs with HA registry identities in read-only diagnostics; fix router identity binding for legacy config entries without unique_id. Missing clients are not automatically considered offline.
-
-- Development build 2.55.0-dev.4: localized native cleanup notifications, remove unavailable inventory-reconciliation option from the UI, simplify cleanup and simulation labels. Effective simulation and live gates unchanged.
-
-- Development build 2.55.0-dev.3: persistent automatic cleanup diagnostic switch (off by default), task-scoped manual execution independent of automatic mode; existing gates retained.
-
-- Development build 2.55.0-dev.2: add a manual cleanup diagnostic button using the normal coordinator refresh and existing safety gates.
-
-- Development build 2.55.0-dev.1: add a read-only unqualified field preview to the cleanup diagnostics for initial HA installation testing. Effective simulation and all live qualification gates remain closed.
+## [2.56.0] - 2026-12-30
 
 ### Added
-- Development preview: independent client cleanup options, configurable offline delay, mandatory effective simulation until qualification, per-entry rediscovery diagnostic switch and three cleanup diagnostic sensors. Live removal and rule 2 remain gated. Translations in all 15 locales.
+- Added Archer GE650 v1.0 (firmware 1.3.0 Build 20260331 Rel. 26942(5553)) to supported list
+- Optional cleanup of obsolete locally administered client MAC addresses from Home Assistant, with configurable offline delay, simulation, manual/automatic batch execution, persistent exclusions, controlled rediscovery and diagnostic entities. Real deletion requires explicit observed-absence opt-in and fresh router/registry checks. See [Automatic client cleanup](README.md#automatic-client-cleanup) ([#501](https://github.com/AlexandrErohin/home-assistant-tplink-router/pull/501)).
+- `tplink_router.get_sms` response-only action for retrieving a selected LTE router's SMS inbox, with optional unread-only filtering and router-scoped message IDs derived from sender, content, and received time. Inbox retrieval can recover messages received while Home Assistant was offline. EX / NX routers return every inbox page; MR routers still return only the first page, and `unread_only` filters that page ([#499](https://github.com/AlexandrErohin/home-assistant-tplink-router/pull/499))
+- Added Archer GE650 v1.0 (firmware 1.3.0 Build 20260331 Rel. 26942(5553)) to supported list.
+- Per-node Connected clients diagnostic sensor when a mesh node reports `client_num`. Zero is a valid count. The sensor is skipped when the field is missing (for example Deco) and when device tracking is disabled ([#498](https://github.com/AlexandrErohin/home-assistant-tplink-router/pull/498))
+
+### Fixed
+- Setup re-runs full client detection when the stored `client_class` is missing from the installed `tplinkrouterc6u` registry, then stores the newly detected class. Entries that still name a removed class such as `TplinkMR515Router` no longer fail lookup ([TP-Link-Archer-C6U#335](https://github.com/AlexandrErohin/TP-Link-Archer-C6U/issues/335)).
+- **Provider / Deco / C6U / RE235BE / XDR / C3200:** `get_client()` keeps trying later clients when `supports()` raises a transport error. A failed LuCI `login?form=keys` probe no longer stops detection before `TplinkRE330Router`. Those `supports()` methods now return `False` on the same errors. Seen on RE330 v1.0 when that CGI path answers with a malformed status line ([#314](https://github.com/AlexandrErohin/TP-Link-Archer-C6U/issues/314)).
+- **RE330 / C80:** HTTPS sessions enable legacy TLS renegotiation through the requests adapter. The TLS context is no longer assigned to `Session.verify`, which requests rejects before the handshake ([#314](https://github.com/AlexandrErohin/TP-Link-Archer-C6U/issues/314)).
+- **C6U / SG / AX72 / V1_11 / C5400X / C1200:** `get_mesh_nodes()` / `get_mesh_clients()` fall back to `admin/easymesh_network?form=mesh_sclient_list_all` when `get_mesh_device_list_all` is missing. Archer AXE75 v1.0 firmware 1.5.6 answers the old form with `no such callback`, so the client previously treated the mesh as OneMesh and listed only the main router. The fallback list has satellites only; the controller is added from `mesh_topology`. A successful `get_mesh_device_list_all` still skips the fallback. Confirmed from AXE75 captures ([HA #495](https://github.com/AlexandrErohin/home-assistant-tplink-router/issues/495)).
+- **C80 / MR515:** `get_lte_status()` now lives on `TplinkC80Router`, so Archer MR515 keeps LTE sensors when auto-detection selects the C80-family client. C80 / C24 / TL-WR844N raise `NotImplementedError` when the LTE traffic block is absent. `TplinkMR515Router` is removed. ([#335](https://github.com/AlexandrErohin/TP-Link-Archer-C6U/issues/335)).
+- **MR:** a negative return code (`$.ret=-1;` or `{"ret":-1}`) raises `ClientException` with the code. Login previously failed with a bare `AssertionError` that had no message. `logout()` on the MR and MR200 clients raises on a negative code and keeps the session. Seen on Archer MR200 v5 (firmware 1.0.0 0.9.1 v0001.0 Build 220318 Rel.41803n), which answers `/cgi/login` with `-1` while `/cgi/getParm` reports `userSetting=0`. ([#334](https://github.com/AlexandrErohin/TP-Link-Archer-C6U/pull/334)).
+- **EX:** `get_status()` opens `main/wirelessStat.htm` when `DEV2_ADT_WIFI_CLIENT` returns no data, so HX510 v2.0 firmware 0.19.0 again fills Wi-Fi `signal` and `packets_sent` / `packets_received`. Association-table rates are read first. After that page has returned stats once, a later miss is retried; a timeout or HTTP 5xx on the page does not disable the probe. The session is restored to `networkMap.htm` after the stats page. Verified on HX510 v2.0 firmware 0.19.0. ([#332](https://github.com/AlexandrErohin/TP-Link-Archer-C6U/pull/332)).
 
 ## [2.55.0] - 2026-12-28
 

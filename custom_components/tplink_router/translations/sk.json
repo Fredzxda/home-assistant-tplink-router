@@ -71,6 +71,20 @@
     }
   },
   "services": {
+    "get_sms": {
+      "name": "Načítať schránku SMS",
+      "description": "Načítať SMS správy uložené vo vybranom smerovači.",
+      "fields": {
+        "device": {
+          "name": "Smerovač",
+          "description": "Vyberte smerovač TP-Link"
+        },
+        "unread_only": {
+          "name": "Len neprečítané",
+          "description": "Vrátiť len správy, ktoré na smerovači ešte neboli prečítané."
+        }
+      }
+    },
     "send_sms": {
       "name": "Pošlite SMS",
       "description": "Pošlite SMS",
@@ -359,6 +373,9 @@
       "mesh_internet_status": {
         "name": "Stav Internetu"
       },
+      "mesh_client_num": {
+        "name": "Pripojení klienti"
+      },
       "repeater_2g_rx_rate": {
         "name": "RX rýchlosť repetítora 2.4GHz"
       },
@@ -523,15 +540,13 @@
     }
   },
   "common": {
-    "cleanup_feedback": {
-      "title": "TP-Link Router — Čistenie klientov",
-      "simulation": "Simulácia odstránenia {count} zariadení. Žiadne skutočné odstránenie.",
-      "simulation_unknown": "Simulácia čistenia: počet vhodných zariadení nebolo možné určiť. Žiadne skutočné odstránenie.",
-      "removed": "Z Home Assistant bolo odstránených {count} zariadení.",
-      "no_removal": "Z Home Assistant nebolo odstránené žiadne zariadenie.",
-      "incomplete": "Čistenie sa nepodarilo dokončiť. Skontrolujte diagnostiku. Stav: {status}.",
-      "observations": "Hlásené online: {online}; neaktívne: {inactive}; neaktívne lokálne MAC: {local_inactive}.",
-      "indicative": "Orientačná simulácia odstránenia {count} zariadení. Ďalších {waiting} zariadení ešte neprekročilo nastavený čas. Za predpokladu úplného zoznamu pripojených klientov a bez nezistených ochrán. Žiadne skutočné odstránenie."
-    }
+    "cleanup_feedback_title": "TP-Link Router — Čistenie klientov",
+    "cleanup_feedback_simulation": "Simulácia odstránenia {count} zariadení. Žiadne skutočné odstránenie.",
+    "cleanup_feedback_simulation_unknown": "Simulácia čistenia: počet vhodných zariadení nebolo možné určiť. Žiadne skutočné odstránenie.",
+    "cleanup_feedback_removed": "Z Home Assistant bolo odstránených {count} zariadení.",
+    "cleanup_feedback_no_removal": "Z Home Assistant nebolo odstránené žiadne zariadenie.",
+    "cleanup_feedback_incomplete": "Čistenie sa nepodarilo dokončiť. Skontrolujte diagnostiku. Stav: {status}.",
+    "cleanup_feedback_observations": "Hlásené online: {online}; neaktívne: {inactive}; neaktívne lokálne MAC: {local_inactive}.",
+    "cleanup_feedback_indicative": "Orientačná simulácia odstránenia {count} zariadení. Ďalších {waiting} zariadení ešte neprekročilo nastavený čas. Za predpokladu úplného zoznamu pripojených klientov a bez nezistených ochrán. Žiadne skutočné odstránenie."
   }
 }
