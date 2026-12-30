@@ -17,3 +17,9 @@ Minimal correction: track held coverage process-locally; discard persisted elaps
 ## HA-TP-07c.2 — Protection qualification fixtures
 
 Added persistent executable synthetic tests for unsupported APIs, supported read failures, malformed values, protection vetoes, recovery without cached evidence, disabled DHCP reservations and strict removal reads. Run `python tools/qualify_cleanup.py` from a checkout with pytest installed. The runner bypasses the HA initializer only for isolated pure-module tests. No production changes, no deployment, no claim of test execution yet. Actual library exception semantics and full runtime/HA qualification remain pending.
+
+GitHub Actions run 52809770398 at commit 08dc63f: 95 passed in 0.11 s (Python 3.14); hassfest passed. HACS failed separately on fork settings (issues disabled and topics absent). Actual library semantics remain unverified.
+
+## HA-TP-07c.3 — Journal compatibility
+
+Static comparison: dev.13 and official PendingRemoval/RemovalTransaction retain the same wire format, state transitions and HA Store version/key. Added 13 explicit legacy-format and recovery cases, and enabled the existing official registry/runtime suites in the persistent isolated runner. Results pending CI. No operational source change, no deployment.

@@ -18,10 +18,16 @@ for name, path in (
     module = types.ModuleType(name)
     module.__path__ = [str(path)]
     sys.modules[name] = module
+    if "." in name:
+        parent, child = name.rsplit(".", 1)
+        setattr(sys.modules[parent], child, module)
 
 if __name__ == "__main__":
     sys.exit(pytest.main([
         "-c", "/dev/null", "--noconftest", "-p", "no:cacheprovider", "-q",
+        str(ROOT / "tests/test_cleanup_registry.py"),
+        str(ROOT / "tests/test_cleanup_runtime.py"),
+        str(ROOT / "tests/test_cleanup_journal_compatibility.py"),
         str(ROOT / "tests/test_client_cleanup.py"),
         str(ROOT / "tests/test_cleanup_coverage_continuity.py"),
         str(ROOT / "tests/test_cleanup_protection_qualification.py"),

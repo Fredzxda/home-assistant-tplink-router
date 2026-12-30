@@ -5,6 +5,8 @@ on:
       - dev/automatic-client-cleanup
     paths:
       - '.github/workflows/cleanup-qualification.yml'
+      - 'tools/qualify_cleanup.py'
+      - 'tests/test_cleanup_journal_compatibility.py'
   workflow_dispatch:
 permissions:
   contents: read
