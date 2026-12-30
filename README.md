@@ -39,6 +39,7 @@ See [Supported routers](#supports)
  - tplink_router_new_sms: Fired when a new sms received by LTE router
 ### Buttons
  - Router Reboot
+ - Clean up clients — run a manual cleanup or simulation for this router (see [Automatic client cleanup](#automatic-client-cleanup)).
 
 ### Switches
  - Router data fetching - you may disable router data fetching before accessing the router, so it wont logging your out.
@@ -53,6 +54,8 @@ If you forget to enable it back - it would be automatically enable after the con
  - 2.4Ghz IoT wifi network Enable/Disable
  - 5Ghz IoT wifi network Enable/Disable
  - 6Ghz IoT wifi network Enable/Disable
+ - Automatic client cleanup (off by default) — enable scheduled cleanup without reloading the integration.
+ - Allow rediscovery of removed clients (on by default) — allow previously removed MAC addresses to be rediscovered when reported online again.
  - VPN Client (for some routers)
  - Control VPN Server List (for some routers)
  - LAN IPv4 DHCP Server Enable/Disable (for some routers)
@@ -87,6 +90,11 @@ Status sensors (client counts, CPU/memory, WAN/LAN addresses, …) are created o
  - Wi-Fi client count and opt-in per-client link diagnostics (band, RX/TX rate, RSSI, packets, online time) when the router reports those fields on `status.devices` (any model; no model hardcode)
  - Mesh node backhaul (Deco / EasyMesh with backhaul metrics): signal 2.4/5 GHz, RX/TX rate 2.4/5 GHz, internet status — one diagnostic sensor per reported metric, on the mesh node device from the tracker platform (only when device tracking is enabled)
  - Wi-Fi password (opt-in, routers with `get_wifi`): one diagnostic sensor per main, guest and IoT network, per band. The state is the time the network name or password last changed. Attributes: `ssid`, `password`, `wifi_qr` (`WIFI:T:SAE` for WPA3-only, `WIFI:T:WPA` for WPA2 and mixed WPA2/WPA3, `WIFI:T:WEP` for WEP), `network`, `band`, `enabled`, `hidden`, `channel` (the main-network radio channel for that band, including on guest/IoT sensors; empty when the band is on Auto). `password` and `wifi_qr` are in the live entity state, so a dashboard can show them, and they go out on `state_changed`. They are not in the recorder, not in the restore state (`.storage/core.restore_state`) and not in backups. The change time and a salted hash of name and password are stored (`.storage/tplink_router.wifi_password_changes.<entry_id>`, deleted with the integration entry) so a restart still shows the original time. A state trigger still fires when the sensor first appears; ignore `from_state is none` (see the example below). A blank key on an encrypted network keeps the last reading. Sensors are added, and `get_wifi` is called, only when the method exists and the setup read does not raise; if it raises, the method is not polled again. A band that raises on its own is skipped the same way, and the bands that answered stay. Read every 10th poll (~5 minutes at the default 30 s interval) in the same login session as the regular poll. MLO enable switches have no separate `get_wifi` form, so they do not get a password sensor.
+
+The following router-scoped diagnostic sensors are available when the cleanup runtime is initialized (see [Automatic client cleanup](#automatic-client-cleanup)):
+ - Cleaned clients — distinct MAC addresses with confirmed Home Assistant removals.
+ - Excluded clients — removed MAC addresses currently excluded from rediscovery.
+ - Excluded clients currently online — excluded addresses reported online; unavailable when the required observation is unreliable.
 
 For LTE Routers
 - LTE Enabled
@@ -142,15 +150,46 @@ Optional client MAC allowlist (empty by default) creates a client device, Wi‑F
 
 It will also fire Home Assistant event when a device connects to router
 
-### Automatic client cleanup (development)
+### Automatic client cleanup
 
-Rule 1 removes Home Assistant client devices with locally administered unicast MAC addresses after more than the configured offline delay (86400 seconds by default). It is disabled by default; inventory reconciliation (rule 2) remains unavailable. Cleanup does not delete router records or change network access. The router's active-client list may not be exhaustive and the available static reference checks cannot prove the absence of dashboard/dynamic references. Dev.10 offers an explicit per-entry **observed absence** policy accepting these limitations. Without this separate opt-in, simulation stays enforced. Changing the policy resets simulation to on and automatic execution to off; the operator must subsequently choose real execution. The former single-client trial permit is no longer loaded. The normal delay should be restored after accelerated field tests.
+Phones and other clients may create multiple locally administered MAC addresses (for example through Wi-Fi privacy features). Their old Home Assistant devices and entities can remain after the addresses are no longer used. Optional cleanup removes eligible obsolete client devices and their associated entities **from Home Assistant only**. It does not delete router records, change the router blacklist, or disconnect devices from the network. Globally administered MAC addresses are not cleanup candidates.
 
-Require fresh structurally valid router status and mesh/reservation/blocked payloads, a verified router identity and entry-owned ordinary client tracker records. Never remove reported online, hardware-MAC, mesh, reserved, blocked, shared, customized, positively referenced or ambiguous clients. All supported static reference checks must complete successfully for a candidate; failed/unknown checks veto it. Immediately before removal, obtain a new router session and revalidate the exact registry device and entity set. Use the existing journalled transaction and receipt/exclusion state. These checks are not a guarantee of complete router coverage or all possible references, and the diagnostic live_qualified flag remains false for this accepted operational policy.
+#### Configuration
 
-The diagnostic switch **Automatic client cleanup** defaults to off. The button **Clean up clients** requests a serialized refresh even with automatic execution off. Both honor the rules, timing, simulation and policy. The generalized policy processes all currently eligible candidates serially in the same manual or automatic cleanup cycle, using one journalled transaction and a fresh router revalidation per device. A veto, failure or expired original observation age stops the remaining batch; there is no fixed one-device limit. Switching automatic execution off waits for the serialized active cycle. Both diagnostic switches change local preferences without a full reload or intentional timer reset. While cleanup or saved exclusions are active, missing protection sources are reprobed at a bounded cadence; explicit unsupported methods and disabled reservation support stay off. Cached display data is never fresh deletion evidence.
+Find these options under the router's **Configure** dialog:
 
-The diagnostic switch **Allow rediscovery of removed clients** defaults to on. Confirmed exclusions and distinct cleaned history persist independently of simulation, policy and rule settings. Positive online evidence releases an excluded MAC only when rediscovery is allowed; independent positive protections override exclusions. A new MAC is a new client. Three diagnostic sensors report cleaned, excluded and currently reported online excluded clients (unknown when evidence is insufficient). The cleaned-client sensor distinguishes accepted observed-absence policy from semantic qualification and exposes counts of candidates, waiting, protected and unknown. Manual requests post a persistent notification; automatic execution reports committed removals or new suspensions, replacing the previous notification. Indicative preview remains non-destructive when the observed-absence policy is not accepted. The one-target live field trial was successful, but complete real-world coverage, rediscovery and full integration regression remain to be qualified.
+| Option | Default | Description |
+| --- | --- | --- |
+| Clean up offline clients with locally administered MAC addresses (Home Assistant only) | Off | Enable the cleanup rule and its observation timers. |
+| Allow cleanup based on observed absence (list completeness and dynamic references not guaranteed) | Off | Explicitly accept the assumption that a client absent from the reported active-client list may be offline, and the limitations of static reference checks. Without this opt-in, real deletion stays disabled. |
+| Simulation mode | On | Calculate candidates without deleting devices. |
+| Offline delay in seconds | 86400 (24 hours) | Require a continuously observed offline interval strictly longer than this positive duration. This is independent of the device tracker's `offline_timeout` grace period. |
+
+The mechanism needs ordinary client tracker records and valid router status, mesh, DHCP reservation and blocked-client observations. Keep device tracking and DHCP reservation support enabled for cleanup. If the required sources are unsupported or temporarily unavailable, deletion is suspended. Failed protection reads are not treated as empty lists. Missing sources are periodically retried when supported.
+
+Start with simulation enabled and use **Clean up clients** to inspect the proposed count. Without the observed-absence opt-in, this is only an indicative estimate. If the limitations are acceptable, enable the observed-absence option and keep simulation enabled while reviewing the resulting diagnostics. Changing that option resets simulation to on and automatic execution to off. Disable simulation only when actual deletion is intended, then press the button for a manual run or turn on automatic cleanup. A reload, restart or lost observation continuity can restart the offline timers; the delay is not inferred from recorder history.
+
+> [!WARNING]
+> Real cleanup removes the Home Assistant device and its integration-owned entities. An active-client list may be incomplete on some firmware or mesh installations. Available static checks cannot establish the absence of all dashboard, template or dynamically constructed references. Review the simulation and retain important clients by using stable MAC addresses, DHCP reservations or explicit device/entity customizations. Non-default entity IDs are conservatively protected using Core's default-ID generation; some historical default IDs may also be retained. Do not rely on cleanup for reconciling the complete router inventory.
+
+#### Diagnostic controls and sensors
+
+All of these entities belong to the router device. Their names are localized; actual entity IDs depend on the existing registry and the device name.
+
+| Entity | Type | Behavior |
+| --- | --- | --- |
+| Clean up clients | Button | Requests a serialized manual cleanup or simulation, even if automatic execution is off. Respects the rule, delay, policy and protection checks. |
+| Automatic client cleanup | Switch (default off) | Enables deletion during ordinary polls when all other requirements are met. Turning it off leaves manual cleanup available. Changes do not require a reload; an active serialized cycle finishes before the preference is applied. |
+| Allow rediscovery of removed clients | Switch (default on) | Releases a previously removed MAC on a fresh reliable online observation when enabled. When off, ordinary reconnection alone does not release the exclusion. Positive independent protections (such as a reservation) override exclusion. A different MAC is a new client, not a rediscovery of the old one. |
+| Cleaned clients | Sensor | Number of distinct MAC addresses with confirmed removals. History survives reloads/restarts; a repeat removal of the same MAC is not a new distinct identity. Attributes include `cleanup_status`, `simulation_requested`, `simulation_effective`, `observed_absence_policy`, `automatic_enabled`, `live_qualified` and `field_preview`. |
+| Excluded clients | Sensor | Number of currently suppressed MAC addresses. This can decrease when an excluded client is rediscovered. |
+| Excluded clients currently online | Sensor | Number of excluded MACs reported online; unavailable when reliable online evidence is not established. |
+
+The `field_preview` attribute contains raw reported client/protection counts. Under the accepted observed-absence policy, `generalized_cleanup` reports eligible candidates, waiting, protected and unknown counts when available. `live_qualified` distinguishes semantic qualification from user acceptance of the operational policy; enabling that policy does not prove complete coverage.
+
+Cleanup protects the router, mesh nodes, reserved/blocked clients, devices shared with another integration, detected customizations and references, non-default entity IDs and ambiguous identities. Before each deletion, it re-reads router evidence and checks that the exact device and entity set remain eligible. If a candidate is reported online during any transaction refresh, its offline interval and existing removal decision are reset. The batch is serial and journalled; a veto, failed read or expired observation stops remaining work without undoing confirmed removals. Manual runs report their outcome in a persistent notification; automatic runs report confirmed removals and newly suspended states, replacing the previous cleanup notification.
+
+Confirmed history and exclusions are stored per config entry and survive normal reloads and restarts. Reliable positive rediscovery/protection observations can release exclusions even if unrelated deletion evidence is incomplete. Unresolved registry conflicts or ambiguous journal transactions suspend deletion; a conflict can recover only after positive evidence reconciles the saved exclusion. Inventory reconciliation (including clients removed manually from the router) is not part of this feature.
 
 ### Services
  - Send SMS message - Available only for MR LTE routers
@@ -348,6 +387,12 @@ You may edit configuration data like:
 13. Include DHCP reservations sensor and add/delete services (default on)
 14. Include LTE serving cells sensors (default on; disable to skip probing/polling on routers without this feature)
 15. Read Wi-Fi network names and passwords (default off) — adds the Wi-Fi password sensors above
+16. Clean up offline clients with locally administered MAC addresses (Home Assistant only) — off by default
+17. Allow cleanup based on observed absence (list completeness and dynamic references not guaranteed) — off by default
+18. Simulation mode — on by default
+19. Offline delay in seconds (86400 = 24 hours) — must be positive
+
+See [Automatic client cleanup](#automatic-client-cleanup) for activation and safety details.
 
 Transient poll failures (timeouts, dropped connections, session expiry) are retried automatically. Authorization failures (wrong password / HTTP 401) are not retried. A failing SMS mailbox fetch does not fail the whole update.
 An unreachable router during setup fails only that config entry (`Failed to set up`) and does not block other TP-Link Router entries.

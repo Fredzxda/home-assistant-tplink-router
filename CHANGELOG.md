@@ -2,6 +2,8 @@
 
 ## [UNRELEASED]
 
+- Development build 2.55.0-dev.13: backport upstream PR #501 review corrections (commit 9c5a72bd5c49ca2618356de1a43fcbf6bc141264). Protect non-default entity IDs; reset offline candidates observed online during any transaction refresh; reconcile persisted exclusions from reliable positive observations even with incomplete unrelated protection reads; recover startup exclusion conflicts without authorizing removal during recovery. Correct test fixtures and document configuration and diagnostic entities. No storage schema change; R2 remains blocked.
+
 - Development build 2.55.0-dev.12: serialize config entry listeners with local cleanup switch setters to avoid eager-listener reload races; retry temporarily missing protection sources and restore late reservation/blocked-client entities; process generalized cleanup candidates in serial batches with one confirmed notification, fresh revalidation per device and the existing observation-age limit. R2 remains blocked.
 
 - Development build 2.55.0-dev.11: use entity IDs for Core person/group/scene reference lookups and retain raw registry UUID checks for automation/script lookups. Actual failed or unknown checks still veto removal.
