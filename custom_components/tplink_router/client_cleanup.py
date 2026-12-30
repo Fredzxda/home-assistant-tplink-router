@@ -134,6 +134,7 @@ class CleanupEngine:
         if not options.rule1:
             self._elapsed.clear()
         self._last_at: float | None = None
+        self._coverage_held = False
         self._decisions: tuple[Decision, ...] = ()
         self._last_online: set[str] | None = None
 
@@ -184,6 +185,7 @@ class CleanupEngine:
         """Break offline continuity after a failed poll, pause or lifecycle change."""
         self._elapsed.clear()
         self._last_at = None
+        self._coverage_held = False
         self._decisions = ()
         self._last_online = None
 
@@ -216,16 +218,18 @@ class CleanupEngine:
             # An empty online list is incomplete coverage, not a lost poll.
             for mac in online:
                 self._elapsed.pop(mac, None)
-            if self._last_at is not None:
-                delta = now - self._last_at
-                if not 0 <= delta <= self.max_gap_seconds:
-                    self._elapsed.clear()
+            if self._last_at is None or not 0 <= now - self._last_at <= self.max_gap_seconds:
+                self._elapsed.clear()
             self._last_at = now
+            self._coverage_held = True
             return Evaluation("ok", r2)
         delta = 0.0 if self._last_at is None else now - self._last_at
         if self._last_at is None or not 0 <= delta <= self.max_gap_seconds:
             self._elapsed.clear()
             delta = 0.0
+        if self._coverage_held:
+            delta = 0.0
+        self._coverage_held = False
         self._last_at = now
         previous = self._elapsed
         self._elapsed = {}
